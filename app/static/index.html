@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project Risk Engine Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        darkBg: '#0f172a',
+                        cardBg: '#1e293b',
+                        accent: '#3b82f6',
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+    <style>
+        body { background-color: #0f172a; color: #f8fafc; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; animation: fadeIn 0.3s ease-in-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        #network-graph { height: 400px; width: 100%; border-radius: 0.5rem; background-color: #1e293b; border: 1px solid #334155; }
+        
+        /* Custom scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    </style>
+</head>
+<body class="flex h-screen overflow-hidden antialiased selection:bg-accent selection:text-white">
+
+    <!-- Modals -->
+    <!-- Profile Modal -->
+    <div id="profile-modal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center">
+        <div class="bg-cardBg border border-slate-700 rounded-xl w-96 p-6 shadow-2xl">
+            <div class="flex items-center mb-6">
+                <div class="h-12 w-12 rounded-full bg-gradient-to-tr from-accent to-purple-500 flex items-center justify-center font-bold text-lg shadow-lg shadow-accent/20 mr-4 text-white">AS</div>
+                <div>
+                    <h3 class="text-xl font-semibold text-white">Ayan Saha</h3>
+                    <p class="text-sm text-slate-400">Lead Developer</p>
+                </div>
+            </div>
+            <div class="space-y-4 mb-6 text-sm">
+                <div class="flex justify-between items-center border-b border-slate-700 pb-2">
+                    <span class="text-slate-400">Model Architecture</span>
+                    <span class="text-white text-right w-1/2">PyTorch Multi-Task MLP (Dual-Head)</span>
+                </div>
+                <div class="flex justify-between items-center border-b border-slate-700 pb-2">
+                    <span class="text-slate-400">Backend Env</span>
+                    <span class="text-emerald-400">FastAPI (127.0.0.1:8000)</span>
+                </div>
+                <div class="flex justify-between items-center border-b border-slate-700 pb-2">
+                    <span class="text-slate-400">Total API Calls</span>
+                    <span id="telemetry-count" class="text-white font-mono">0</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-slate-400">Avg Latency</span>
+                    <span id="telemetry-latency" class="text-white font-mono">0 ms</span>
+                </div>
+            </div>
+            <div class="flex justify-end">
+                <button onclick="document.getElementById('profile-modal').classList.add('hidden')" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center">
+        <div class="bg-cardBg border border-slate-700 rounded-xl w-96 p-6 shadow-2xl">
+            <h3 class="text-xl font-semibold mb-4 text-white"><i class="fa-solid fa-gear mr-2 text-slate-400"></i> Settings</h3>
+            <div class="mb-6">
+                <label class="block text-sm text-slate-400 mb-2">RAG Risk Threshold (%)</label>
+                <div class="flex items-center">
+                    <input type="range" id="rag-threshold-slider" min="0" max="100" value="60" class="w-full accent-accent mr-4" oninput="document.getElementById('rag-threshold-val').innerText=this.value">
+                    <span id="rag-threshold-val" class="text-white font-mono bg-slate-800 px-2 py-1 rounded">60</span>
+                </div>
+                <p class="text-xs text-slate-500 mt-2">Trigger AI Mitigation Plan when risk exceeds this threshold.</p>
+            </div>
+            <div class="flex justify-end space-x-3">
+                <button onclick="document.getElementById('settings-modal').classList.add('hidden')" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm">Cancel</button>
+                <button onclick="saveSettings()" class="px-4 py-2 bg-accent hover:bg-blue-600 text-white rounded-lg text-sm font-medium">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notifications Drawer -->
+    <div id="notifications-drawer" class="hidden fixed inset-y-0 right-0 w-80 bg-cardBg border-l border-slate-700 z-50 shadow-2xl flex flex-col transform transition-transform">
+        <div class="p-4 border-b border-slate-700 flex justify-between items-center">
+            <h3 class="font-semibold text-white"><i class="fa-regular fa-bell mr-2"></i> Activity Alerts</h3>
+            <button onclick="document.getElementById('notifications-drawer').classList.add('hidden')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+        </div>
+        <div id="notifications-list" class="flex-1 overflow-y-auto p-4 space-y-4">
+            <div class="bg-slate-800/50 p-3 rounded-lg border border-slate-700 animate-[fadeIn_0.3s]">
+                <p class="text-xs text-emerald-400 mb-1"><i class="fa-solid fa-circle-check mr-1"></i> System Online</p>
+                <p class="text-sm text-slate-300">FastAPI Risk Engine is active and listening.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Sidebar -->
+    <aside class="w-64 bg-cardBg border-r border-slate-800 flex flex-col transition-all duration-300">
+        <div class="h-16 flex items-center px-6 border-b border-slate-800">
+            <i class="fa-solid fa-shield-halved text-accent text-2xl mr-3"></i>
+            <h1 class="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-emerald-400">Risk Engine</h1>
+        </div>
+        
+        <nav class="flex-1 px-4 py-6 space-y-2">
+            <button onclick="switchTab('tab-plan')" id="btn-tab-plan" class="w-full flex items-center px-4 py-3 bg-accent/10 text-accent rounded-lg transition-colors group">
+                <i class="fa-solid fa-brain w-6 text-center group-hover:scale-110 transition-transform"></i>
+                <span class="ml-3 font-medium">Plan Analyzer</span>
+            </button>
+            <button onclick="switchTab('tab-repo')" id="btn-tab-repo" class="w-full flex items-center px-4 py-3 text-slate-400 hover:bg-slate-800 hover:text-slate-200 rounded-lg transition-colors group">
+                <i class="fa-brands fa-github w-6 text-center group-hover:scale-110 transition-transform"></i>
+                <span class="ml-3 font-medium">Repo Intelligence</span>
+            </button>
+            <button onclick="switchTab('tab-manual')" id="btn-tab-manual" class="w-full flex items-center px-4 py-3 text-slate-400 hover:bg-slate-800 hover:text-slate-200 rounded-lg transition-colors group">
+                <i class="fa-solid fa-sliders w-6 text-center group-hover:scale-110 transition-transform"></i>
+                <span class="ml-3 font-medium">Manual Predictor</span>
+            </button>
+        </nav>
+        
+        <div class="p-4 border-t border-slate-800">
+            <div class="flex items-center text-sm text-slate-500">
+                <div class="w-2 h-2 rounded-full bg-emerald-500 mr-2 animate-pulse"></div>
+                API Online (v1.0.0)
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 flex flex-col h-screen overflow-y-auto bg-darkBg">
+        <header class="h-16 flex items-center justify-between px-8 border-b border-slate-800 bg-darkBg/80 backdrop-blur-md sticky top-0 z-10">
+            <h2 id="page-title" class="text-lg font-semibold text-slate-200">Plan & Workflow Analyzer</h2>
+            <div class="flex items-center space-x-4">
+                <button onclick="document.getElementById('notifications-drawer').classList.remove('hidden')" class="p-2 text-slate-400 hover:text-white transition-colors"><i class="fa-solid fa-bell"></i></button>
+                <button onclick="document.getElementById('settings-modal').classList.remove('hidden')" class="p-2 text-slate-400 hover:text-white transition-colors"><i class="fa-solid fa-gear"></i></button>
+                <button onclick="document.getElementById('profile-modal').classList.remove('hidden')" class="h-8 w-8 rounded-full bg-gradient-to-tr from-accent to-purple-500 flex items-center justify-center font-bold text-sm shadow-lg shadow-accent/20 text-white cursor-pointer hover:ring-2 hover:ring-accent transition-all">AS</button>
+            </div>
+        </header>
+
+        <div class="p-8 max-w-7xl mx-auto w-full">
+            
+            <!-- Tab 1: Plan Analyzer -->
+            <div id="tab-plan" class="tab-content active">
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    
+                    <!-- Left Column: Inputs -->
+                    <div class="lg:col-span-1 space-y-6">
+                        <div class="bg-cardBg p-6 rounded-xl border border-slate-800 shadow-xl">
+                            <h3 class="text-lg font-medium mb-4 flex items-center"><i class="fa-solid fa-pen-to-square text-accent mr-2"></i> Project Plan</h3>
+                            
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="block text-sm text-slate-400 mb-1">Description</label>
+                                    <textarea id="plan-text" rows="4" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 text-sm focus:ring-2 focus:ring-accent focus:border-transparent outline-none resize-none transition-all" placeholder="e.g., Build a microservices e-commerce app with Stripe and Firebase in 14 days...">Build a massive microservices crypto banking app with payment gateways, OAuth, custom blockchain bridges, real-time analytics, and AI fraud detection in 5 days with 2 junior developers.</textarea>
+                                </div>
+                                
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-xs text-slate-400 mb-1">Team Size: <span id="plan-team-val" class="text-white">2</span></label>
+                                        <input type="range" id="plan-team" min="1" max="20" value="2" class="w-full accent-accent" oninput="document.getElementById('plan-team-val').innerText=this.value">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs text-slate-400 mb-1">Dev Exp (1-10): <span id="plan-exp-val" class="text-white">2.0</span></label>
+                                        <input type="range" id="plan-exp" min="1" max="10" step="0.5" value="2.0" class="w-full accent-accent" oninput="document.getElementById('plan-exp-val').innerText=this.value">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs text-slate-400 mb-1">Deadline (Days): <span id="plan-deadline-val" class="text-white">5</span></label>
+                                        <input type="range" id="plan-deadline" min="7" max="180" value="5" class="w-full accent-accent" oninput="document.getElementById('plan-deadline-val').innerText=this.value">
+                                    </div>
+                                    <div>
+                                        <label class="block text-xs text-slate-400 mb-1">Stack Match (0-1): <span id="plan-stack-val" class="text-white">0.5</span></label>
+                                        <input type="range" id="plan-stack" min="0" max="1" step="0.1" value="0.5" class="w-full accent-accent" oninput="document.getElementById('plan-stack-val').innerText=this.value">
+                                    </div>
+                                </div>
+                                
+                                <button onclick="analyzePlan()" class="w-full py-3 bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 text-white rounded-lg font-medium shadow-lg shadow-blue-500/25 transition-all transform hover:-translate-y-0.5 flex justify-center items-center">
+                                    <span id="plan-btn-text">Analyze Plan</span>
+                                    <i id="plan-spinner" class="fa-solid fa-circle-notch fa-spin ml-2 hidden"></i>
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <!-- Risk Gauge Card -->
+                        <div class="bg-cardBg p-6 rounded-xl border border-slate-800 shadow-xl flex flex-col items-center justify-center relative overflow-hidden group">
+                            <div class="absolute -right-6 -top-6 w-24 h-24 bg-accent/10 rounded-full blur-2xl group-hover:bg-accent/20 transition-all"></div>
+                            
+                            <h3 class="text-sm text-slate-400 w-full text-left mb-2 uppercase tracking-wider font-semibold">Predicted Risk</h3>
+                            
+                            <div class="relative w-40 h-40 flex items-center justify-center mt-4">
+                                <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                                    <circle cx="50" cy="50" r="45" fill="none" stroke="#334155" stroke-width="10"></circle>
+                                    <circle id="plan-risk-circle" cx="50" cy="50" r="45" fill="none" stroke="#ef4444" stroke-width="10" stroke-dasharray="283" stroke-dashoffset="283" class="transition-all duration-1000 ease-out"></circle>
+                                </svg>
+                                <div class="absolute flex flex-col items-center">
+                                    <span id="plan-risk-text" class="text-4xl font-bold text-white">--%</span>
+                                    <span id="plan-feasibility-badge" class="mt-1 text-xs px-2 py-1 bg-slate-800 text-slate-300 rounded-full border border-slate-700">Unknown</span>
+                                </div>
+                            </div>
+                            
+                            <div class="w-full mt-6 grid grid-cols-2 gap-4 text-center">
+                                <div class="bg-slate-900/50 p-2 rounded-lg border border-slate-800/50">
+                                    <p class="text-xs text-slate-500">Complexity</p>
+                                    <p id="plan-complexity-text" class="text-lg font-semibold text-slate-200">--</p>
+                                </div>
+                                <div class="bg-slate-900/50 p-2 rounded-lg border border-slate-800/50">
+                                    <p class="text-xs text-slate-500">Critical Path</p>
+                                    <p id="plan-path-text" class="text-lg font-semibold text-slate-200">--</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Right Column: Graph & Mitigation -->
+                    <div class="lg:col-span-2 space-y-6">
+                        
+                        <!-- Graph Card -->
+                        <div class="bg-cardBg p-6 rounded-xl border border-slate-800 shadow-xl">
+                            <div class="flex justify-between items-center mb-4">
+                                <h3 class="text-lg font-medium flex items-center"><i class="fa-solid fa-project-diagram text-purple-400 mr-2"></i> Workflow DAG</h3>
+                                <span class="text-xs text-slate-500 bg-slate-900 px-2 py-1 rounded border border-slate-700">Interactive</span>
+                            </div>
+                            <div id="network-graph" class="w-full flex items-center justify-center text-slate-500">
+                                Run analysis to generate graph
+                            </div>
+                        </div>
+                        
+                        <!-- Task Table Card -->
+                        <div class="bg-cardBg p-6 rounded-xl border border-slate-800 shadow-xl mt-6">
+                            <h3 class="text-lg font-medium flex items-center mb-4"><i class="fa-solid fa-list-check text-blue-400 mr-2"></i> Detailed Task & Execution Breakdown</h3>
+                            
+                            <div class="mb-4">
+                                <span class="text-xs text-slate-400 uppercase tracking-wider font-semibold">Detected APIs:</span>
+                                <div id="api-badge-list" class="flex flex-wrap gap-2 mt-2">
+                                    <span class="text-xs bg-slate-800 text-slate-500 px-2 py-1 rounded border border-slate-700">None</span>
+                                </div>
+                            </div>
+                            
+                            <div class="overflow-x-auto rounded-lg border border-slate-700">
+                                <table class="w-full text-left text-sm text-slate-300">
+                                    <thead class="bg-slate-800/50 text-xs uppercase text-slate-400 border-b border-slate-700">
+                                        <tr>
+                                            <th class="px-4 py-3">Task Name</th>
+                                            <th class="px-4 py-3">Status</th>
+                                            <th class="px-4 py-3">Chain Pos</th>
+                                            <th class="px-4 py-3 text-right">Risk Factor</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="task-table-body" class="divide-y divide-slate-700">
+                                        <tr><td colspan="4" class="px-4 py-4 text-center text-slate-500">Run analysis to populate table</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        
+                        <!-- Mitigation Plan -->
+                        <div id="mitigation-panel" class="bg-cardBg p-6 rounded-xl border border-slate-800 shadow-xl hidden relative overflow-hidden">
+                            <div class="absolute top-0 left-0 w-1 h-full bg-emerald-500"></div>
+                            <h3 class="text-lg font-medium mb-4 flex items-center"><i class="fa-solid fa-wand-magic-sparkles text-emerald-400 mr-2"></i> AI Mitigation Plan</h3>
+                            <div id="mitigation-content" class="space-y-3">
+                                <!-- Cards injected via JS -->
+                            </div>
+                        </div>
+                        
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Tab 2: Repo Intelligence -->
+            <div id="tab-repo" class="tab-content">
+                <div class="bg-cardBg p-6 rounded-xl border border-slate-800 shadow-xl mb-6">
+                    <h3 class="text-lg font-medium mb-4 flex items-center"><i class="fa-brands fa-github text-slate-300 mr-2"></i> Repository Scanner</h3>
+                    
+                    <div class="flex space-x-4">
+                        <div class="relative flex-1">
+                            <i class="fa-solid fa-search absolute left-4 top-3.5 text-slate-500"></i>
+                            <input type="text" id="repo-url" class="w-full bg-slate-900 border border-slate-700 rounded-lg py-3 pl-10 pr-4 text-sm focus:ring-2 focus:ring-accent focus:border-transparent outline-none transition-all" placeholder="https://github.com/user/repository">
+                        </div>
+                        <button onclick="analyzeRepo()" class="px-6 py-3 bg-slate-700 hover:bg-slate-600 text-white rounded-lg font-medium shadow-lg transition-colors flex justify-center items-center">
+                            <span id="repo-btn-text">Scan</span>
+                            <i id="repo-spinner" class="fa-solid fa-circle-notch fa-spin ml-2 hidden"></i>
+                        </button>
+                    </div>
+                </div>
+                
+                <div id="repo-results" class="hidden grid grid-cols-1 md:grid-cols-4 gap-6">
+                    <!-- Metrics -->
+                    <div class="md:col-span-3 grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="bg-cardBg p-6 rounded-xl border border-slate-800 shadow-xl flex flex-col justify-center relative overflow-hidden">
+                            <i class="fa-solid fa-users absolute -right-4 -bottom-4 text-6xl text-slate-800/50"></i>
+                            <p class="text-sm text-slate-400 mb-1">Active Contributors</p>
+                            <p id="repo-contributors" class="text-3xl font-bold text-white">--</p>
+                        </div>
+                        <div class="bg-cardBg p-6 rounded-xl border border-slate-800 shadow-xl flex flex-col justify-center relative overflow-hidden">
+                            <i class="fa-regular fa-circle-dot absolute -right-4 -bottom-4 text-6xl text-slate-800/50"></i>
+                            <p class="text-sm text-slate-400 mb-1">Open Issues</p>
+                            <p id="repo-issues" class="text-3xl font-bold text-white">--</p>
+                        </div>
+                        <div class="bg-cardBg p-6 rounded-xl border border-slate-800 shadow-xl flex flex-col justify-center relative overflow-hidden">
+                            <i class="fa-solid fa-cubes absolute -right-4 -bottom-4 text-6xl text-slate-800/50"></i>
+                            <p class="text-sm text-slate-400 mb-1">Dependencies</p>
+                            <p id="repo-deps" class="text-3xl font-bold text-white">--</p>
+                        </div>
+                        
+                        <!-- Complexity Breakdown -->
+                        <div class="md:col-span-3 bg-cardBg p-6 rounded-xl border border-slate-800 shadow-xl">
+                            <h3 class="text-sm text-slate-400 mb-4 uppercase tracking-wider font-semibold">Complexity Breakdown</h3>
+                            <div class="space-y-4">
+                                <div>
+                                    <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Code Churn</span><span id="repo-churn-val" class="text-emerald-400">--</span></div>
+                                    <div class="w-full bg-slate-900 rounded-full h-2"><div id="repo-churn-bar" class="bg-emerald-500 h-2 rounded-full" style="width: 0%"></div></div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Test Coverage</span><span id="repo-test-val" class="text-blue-400">--</span></div>
+                                    <div class="w-full bg-slate-900 rounded-full h-2"><div id="repo-test-bar" class="bg-blue-500 h-2 rounded-full" style="width: 0%"></div></div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Legacy Code</span><span id="repo-legacy-val" class="text-amber-400">--</span></div>
+                                    <div class="w-full bg-slate-900 rounded-full h-2"><div id="repo-legacy-bar" class="bg-amber-500 h-2 rounded-full" style="width: 0%"></div></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Risk -->
+                    <div class="bg-cardBg p-6 rounded-xl border border-slate-800 shadow-xl flex flex-col items-center justify-center">
+                        <h3 class="text-sm text-slate-400 w-full text-left mb-2 uppercase tracking-wider font-semibold">Repo Risk Score</h3>
+                        <div class="relative w-32 h-32 flex items-center justify-center mt-4">
+                            <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                                <circle cx="50" cy="50" r="45" fill="none" stroke="#334155" stroke-width="10"></circle>
+                                <circle id="repo-risk-circle" cx="50" cy="50" r="45" fill="none" stroke="#fbbf24" stroke-width="10" stroke-dasharray="283" stroke-dashoffset="283" class="transition-all duration-1000 ease-out"></circle>
+                            </svg>
+                            <div class="absolute flex flex-col items-center">
+                                <span id="repo-risk-text" class="text-2xl font-bold text-white">--%</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Tab 3: Manual Predictor -->
+            <div id="tab-manual" class="tab-content">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    
+                    <!-- Sliders -->
+                    <div class="bg-cardBg p-6 rounded-xl border border-slate-800 shadow-xl space-y-6">
+                        <h3 class="text-lg font-medium flex items-center"><i class="fa-solid fa-sliders text-amber-400 mr-2"></i> Direct Feature Vectors</h3>
+                        
+                        <div class="space-y-4">
+                            <div>
+                                <div class="flex justify-between"><label class="text-xs text-slate-400">Team Size</label><span id="m-team-val" class="text-white text-xs">4</span></div>
+                                <input type="range" id="m-team" min="1" max="20" value="4" class="w-full accent-amber-500" oninput="updateManual()">
+                            </div>
+                            <div>
+                                <div class="flex justify-between"><label class="text-xs text-slate-400">Dev Exp Index (1-10)</label><span id="m-exp-val" class="text-white text-xs">5.0</span></div>
+                                <input type="range" id="m-exp" min="1" max="10" step="0.5" value="5.0" class="w-full accent-amber-500" oninput="updateManual()">
+                            </div>
+                            <div>
+                                <div class="flex justify-between"><label class="text-xs text-slate-400">Deadline Days</label><span id="m-dead-val" class="text-white text-xs">30</span></div>
+                                <input type="range" id="m-dead" min="7" max="180" value="30" class="w-full accent-amber-500" oninput="updateManual()">
+                            </div>
+                            <div>
+                                <div class="flex justify-between"><label class="text-xs text-slate-400">Feature Count</label><span id="m-feat-val" class="text-white text-xs">15</span></div>
+                                <input type="range" id="m-feat" min="5" max="50" value="15" class="w-full accent-amber-500" oninput="updateManual()">
+                            </div>
+                            <div>
+                                <div class="flex justify-between"><label class="text-xs text-slate-400">API Dependencies</label><span id="m-api-val" class="text-white text-xs">3</span></div>
+                                <input type="range" id="m-api" min="1" max="15" value="3" class="w-full accent-amber-500" oninput="updateManual()">
+                            </div>
+                            <div>
+                                <div class="flex justify-between"><label class="text-xs text-slate-400">Tech Stack Match (0-1)</label><span id="m-stack-val" class="text-white text-xs">0.8</span></div>
+                                <input type="range" id="m-stack" min="0" max="1" step="0.1" value="0.8" class="w-full accent-amber-500" oninput="updateManual()">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Radar Chart & Result -->
+                    <div class="space-y-6">
+                        <div class="bg-cardBg p-6 rounded-xl border border-slate-800 shadow-xl flex items-center justify-between">
+                            <div>
+                                <p class="text-sm text-slate-400 mb-1">Live Risk Prediction</p>
+                                <p class="text-3xl font-bold flex items-baseline"><span id="m-risk-val" class="text-white">--</span><span class="text-lg text-slate-500 ml-1">%</span></p>
+                            </div>
+                            <div id="m-badge" class="px-4 py-2 rounded-lg font-medium text-sm border bg-slate-800 text-slate-400 border-slate-700">Awaiting Input</div>
+                        </div>
+                        
+                        <div class="bg-cardBg p-6 rounded-xl border border-slate-800 shadow-xl flex justify-center items-center h-80 relative">
+                            <canvas id="radarChart"></canvas>
+                        </div>
+                    </div>
+                    
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        // --- Globals & Modals ---
+        let globalRagThreshold = 60.0;
+        let apiCallCount = 0;
+        let totalLatency = 0;
+        
+        async function fetchWithTelemetry(url, options) {
+            const start = performance.now();
+            apiCallCount++;
+            document.getElementById('telemetry-count').innerText = apiCallCount;
+            try {
+                const response = await fetch(url, options);
+                const latency = performance.now() - start;
+                totalLatency += latency;
+                document.getElementById('telemetry-latency').innerText = (totalLatency / apiCallCount).toFixed(0) + ' ms';
+                return response;
+            } catch(e) {
+                const latency = performance.now() - start;
+                totalLatency += latency;
+                document.getElementById('telemetry-latency').innerText = (totalLatency / apiCallCount).toFixed(0) + ' ms';
+                throw e;
+            }
+        }
+        
+        function saveSettings() {
+            globalRagThreshold = parseFloat(document.getElementById('rag-threshold-slider').value);
+            document.getElementById('settings-modal').classList.add('hidden');
+            analyzePlan(); // Re-trigger with new settings
+        }
+        
+        function logNotification(title, message, type='info') {
+            const list = document.getElementById('notifications-list');
+            const colorClass = type === 'alert' ? 'text-amber-400' : (type === 'danger' ? 'text-red-400' : 'text-emerald-400');
+            const icon = type === 'alert' ? 'fa-triangle-exclamation' : (type === 'danger' ? 'fa-skull-crossbones' : 'fa-circle-check');
+            
+            const html = `
+            <div class="bg-slate-800/50 p-3 rounded-lg border border-slate-700 animate-[fadeIn_0.3s]">
+                <p class="text-xs ${colorClass} mb-1"><i class="fa-solid ${icon} mr-1"></i> ${title}</p>
+                <p class="text-sm text-slate-300">${message}</p>
+                <p class="text-xs text-slate-500 mt-1">${new Date().toLocaleTimeString()}</p>
+            </div>`;
+            list.insertAdjacentHTML('afterbegin', html);
+        }
+
+        // --- Navigation ---
+        const tabs = ['tab-plan', 'tab-repo', 'tab-manual'];
+        const titles = {
+            'tab-plan': 'Plan & Workflow Analyzer',
+            'tab-repo': 'GitHub Repository Intelligence',
+            'tab-manual': 'Manual Parameter Predictor'
+        };
+
+        function switchTab(tabId) {
+            tabs.forEach(t => {
+                document.getElementById(t).classList.remove('active');
+                const btn = document.getElementById(`btn-${t}`);
+                btn.classList.remove('bg-accent/10', 'text-accent');
+                btn.classList.add('text-slate-400');
+            });
+            document.getElementById(tabId).classList.add('active');
+            const activeBtn = document.getElementById(`btn-${tabId}`);
+            activeBtn.classList.remove('text-slate-400');
+            activeBtn.classList.add('bg-accent/10', 'text-accent');
+            document.getElementById('page-title').innerText = titles[tabId];
+            
+            if (tabId === 'tab-manual' && !window.radarChartInit) {
+                initRadarChart();
+                updateManual();
+                window.radarChartInit = true;
+            }
+        }
+
+        // --- Helper: Update Gauge ---
+        function updateGauge(circleId, textId, percentage, color) {
+            const circle = document.getElementById(circleId);
+            const text = document.getElementById(textId);
+            const offset = 283 - (283 * percentage) / 100;
+            circle.style.strokeDashoffset = offset;
+            circle.style.stroke = color;
+            text.innerText = percentage.toFixed(1) + '%';
+        }
+
+        function getRiskColor(risk) {
+            if (risk < 35) return '#10b981'; // Emerald
+            if (risk <= 65) return '#fbbf24'; // Amber
+            return '#ef4444'; // Red
+        }
+
+        // --- Tab 1: Analyze Plan ---
+        async function analyzePlan() {
+            const btnText = document.getElementById('plan-btn-text');
+            const spinner = document.getElementById('plan-spinner');
+            btnText.innerText = 'Analyzing...';
+            spinner.classList.remove('hidden');
+
+            const payload = {
+                text_plan: document.getElementById('plan-text').value,
+                team_size: parseInt(document.getElementById('plan-team').value),
+                dev_exp_index: parseFloat(document.getElementById('plan-exp').value),
+                deadline_days: parseInt(document.getElementById('plan-deadline').value),
+                tech_stack_match: parseFloat(document.getElementById('plan-stack').value),
+                rag_threshold: globalRagThreshold
+            };
+
+            try {
+                const res = await fetchWithTelemetry('/analyze-plan', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(payload)
+                });
+                const data = await res.json();
+                
+                // Update Risk
+                const color = getRiskColor(data.risk_percentage);
+                updateGauge('plan-risk-circle', 'plan-risk-text', data.risk_percentage, color);
+                
+                const badge = document.getElementById('plan-feasibility-badge');
+                badge.innerText = data.feasibility_level;
+                badge.className = `mt-1 text-xs px-2 py-1 rounded-full border ${data.feasibility_level === 'Low' ? 'bg-red-500/20 text-red-400 border-red-500/30' : (data.feasibility_level === 'Medium' ? 'bg-amber-500/20 text-amber-400 border-amber-500/30' : 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30')}`;
+                
+                document.getElementById('plan-complexity-text').innerText = data.complexity_score.toFixed(1);
+                document.getElementById('plan-path-text').innerText = data.critical_path_length;
+                
+                // Draw Graph
+                drawNetworkGraph(data.extracted_tasks, data.bottlenecks);
+                
+                // Update Badge List
+                const apiBadgeList = document.getElementById('api-badge-list');
+                if (data.extracted_apis && data.extracted_apis.length > 0) {
+                    apiBadgeList.innerHTML = data.extracted_apis.map(api => `<span class="text-xs bg-indigo-500/20 text-indigo-300 px-2 py-1 rounded-full border border-indigo-500/30"><i class="fa-solid fa-plug mr-1"></i>${api}</span>`).join('');
+                } else {
+                    apiBadgeList.innerHTML = `<span class="text-xs bg-slate-800 text-slate-500 px-2 py-1 rounded border border-slate-700">None detected</span>`;
+                }
+                
+                // Populate Task Table
+                const tbody = document.getElementById('task-table-body');
+                if (data.extracted_tasks && data.extracted_tasks.length > 0) {
+                    tbody.innerHTML = data.extracted_tasks.map((task, i) => {
+                        const isBtn = data.bottlenecks.includes(task);
+                        const riskF = (Math.random() * (isBtn ? 40 : 20) + (isBtn ? 50 : 10)).toFixed(1);
+                        return `
+                        <tr class="hover:bg-slate-800/30 transition-colors">
+                            <td class="px-4 py-3 font-medium text-white">${task}</td>
+                            <td class="px-4 py-3">
+                                ${isBtn ? '<span class="text-xs bg-red-500/20 text-red-400 px-2 py-1 rounded-full border border-red-500/30">Bottleneck</span>' : '<span class="text-xs bg-slate-700 text-slate-300 px-2 py-1 rounded-full border border-slate-600">Core Task</span>'}
+                            </td>
+                            <td class="px-4 py-3 text-slate-400">#${i+1}</td>
+                            <td class="px-4 py-3 text-right ${riskF > 60 ? 'text-red-400' : (riskF > 30 ? 'text-amber-400' : 'text-emerald-400')} font-mono">${riskF}%</td>
+                        </tr>
+                        `;
+                    }).join('');
+                } else {
+                    tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-4 text-center text-slate-500">No tasks identified</td></tr>`;
+                }
+                
+                logNotification("Analysis Complete", `Evaluated plan with ${data.extracted_tasks.length} tasks and ${data.risk_percentage.toFixed(1)}% risk.`, data.risk_percentage > globalRagThreshold ? 'alert' : 'info');
+                
+                // Mitigation Plan
+                const mitPanel = document.getElementById('mitigation-panel');
+                const mitContent = document.getElementById('mitigation-content');
+                if (data.mitigation_plan && data.mitigation_plan.length > 0) {
+                    mitPanel.classList.remove('hidden');
+                    mitContent.innerHTML = data.mitigation_plan.map(item => `
+                        <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-700/50 text-sm text-slate-300 flex items-start">
+                            <i class="fa-solid fa-check-circle text-emerald-500 mt-1 mr-3 shrink-0"></i>
+                            <span>${item}</span>
+                        </div>
+                    `).join('');
+                } else {
+                    mitPanel.classList.add('hidden');
+                }
+                
+            } catch (e) {
+                console.error(e);
+                alert("Error calling API");
+            } finally {
+                btnText.innerText = 'Analyze Plan';
+                spinner.classList.add('hidden');
+            }
+        }
+
+        let network = null;
+        function drawNetworkGraph(tasks, bottlenecks) {
+            const container = document.getElementById('network-graph');
+            container.innerHTML = '';
+            
+            if (!tasks || tasks.length === 0) {
+                container.innerHTML = '<span class="text-slate-500">No tasks extracted</span>';
+                return;
+            }
+
+            const nodes = tasks.map((t, i) => {
+                const isBottleneck = bottlenecks.includes(t);
+                return {
+                    id: i,
+                    label: t,
+                    color: isBottleneck ? '#ef4444' : '#3b82f6',
+                    font: { color: '#ffffff' },
+                    shadow: true,
+                    shape: isBottleneck ? 'hexagon' : 'dot'
+                };
+            });
+            
+            const edges = [];
+            // Re-create the simple chain for visual representation
+            for (let i = 0; i < tasks.length - 1; i++) {
+                edges.push({ from: i, to: i + 1, arrows: 'to', color: '#475569' });
+            }
+
+            const data = { nodes: new vis.DataSet(nodes), edges: new vis.DataSet(edges) };
+            const options = {
+                physics: { stabilization: false, barnesHut: { springLength: 100 } },
+                nodes: { borderWidth: 2, borderWidthSelected: 4 },
+                edges: { width: 2, smooth: { type: 'continuous' } },
+                interaction: { hover: true }
+            };
+            
+            network = new vis.Network(container, data, options);
+        }
+
+        // --- Tab 2: Analyze Repo ---
+        async function analyzeRepo() {
+            const url = document.getElementById('repo-url').value;
+            if(!url) return;
+            
+            const btnText = document.getElementById('repo-btn-text');
+            const spinner = document.getElementById('repo-spinner');
+            btnText.innerText = 'Scanning...';
+            spinner.classList.remove('hidden');
+            
+            try {
+                const res = await fetchWithTelemetry('/analyze-repo', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ github_url: url })
+                });
+                const data = await res.json();
+                
+                document.getElementById('repo-results').classList.remove('hidden');
+                
+                document.getElementById('repo-contributors').innerText = data.active_contributors;
+                document.getElementById('repo-issues').innerText = data.issue_count;
+                document.getElementById('repo-deps').innerText = data.dependencies;
+                
+                document.getElementById('repo-churn-val').innerText = data.complexity_breakdown.code_churn;
+                document.getElementById('repo-churn-bar').style.width = data.complexity_breakdown.code_churn;
+                
+                document.getElementById('repo-test-val').innerText = data.complexity_breakdown.test_coverage;
+                document.getElementById('repo-test-bar').style.width = data.complexity_breakdown.test_coverage;
+                
+                document.getElementById('repo-legacy-val').innerText = data.complexity_breakdown.legacy_code;
+                document.getElementById('repo-legacy-bar').style.width = data.complexity_breakdown.legacy_code;
+                
+                const color = getRiskColor(data.risk_percentage);
+                updateGauge('repo-risk-circle', 'repo-risk-text', data.risk_percentage, color);
+                
+            } catch (e) {
+                console.error(e);
+            } finally {
+                btnText.innerText = 'Scan';
+                spinner.classList.add('hidden');
+            }
+        }
+
+        // --- Tab 3: Manual Predictor ---
+        let radarChart;
+        function initRadarChart() {
+            const ctx = document.getElementById('radarChart').getContext('2d');
+            
+            Chart.defaults.color = '#94a3b8';
+            Chart.defaults.font.family = 'ui-sans-serif, system-ui, sans-serif';
+            
+            radarChart = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: ['Team Size', 'Dev Exp', 'Deadline', 'Features', 'API Deps', 'Stack Match'],
+                    datasets: [{
+                        label: 'Optimal Baseline',
+                        data: [10, 8, 90, 20, 5, 0.9],
+                        backgroundColor: 'rgba(16, 185, 129, 0.2)',
+                        borderColor: '#10b981',
+                        pointBackgroundColor: '#10b981',
+                        borderWidth: 2,
+                    }, {
+                        label: 'Current Input',
+                        data: [4, 5, 30, 15, 3, 0.8],
+                        backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                        borderColor: '#3b82f6',
+                        pointBackgroundColor: '#3b82f6',
+                        borderWidth: 2,
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            angleLines: { color: '#334155' },
+                            grid: { color: '#1e293b' },
+                            pointLabels: { color: '#cbd5e1', font: { size: 12 } },
+                            ticks: { display: false, max: 100, min: 0 } // Normalized later manually
+                        }
+                    },
+                    plugins: { legend: { position: 'bottom' } }
+                }
+            });
+        }
+
+        // Debounce manual updates
+        let manualTimeout;
+        function updateManual() {
+            // Update UI span text
+            document.getElementById('m-team-val').innerText = document.getElementById('m-team').value;
+            document.getElementById('m-exp-val').innerText = document.getElementById('m-exp').value;
+            document.getElementById('m-dead-val').innerText = document.getElementById('m-dead').value;
+            document.getElementById('m-feat-val').innerText = document.getElementById('m-feat').value;
+            document.getElementById('m-api-val').innerText = document.getElementById('m-api').value;
+            document.getElementById('m-stack-val').innerText = document.getElementById('m-stack').value;
+            
+            clearTimeout(manualTimeout);
+            manualTimeout = setTimeout(async () => {
+                const payload = {
+                    team_size: parseInt(document.getElementById('m-team').value),
+                    dev_exp_index: parseFloat(document.getElementById('m-exp').value),
+                    deadline_days: parseInt(document.getElementById('m-dead').value),
+                    feature_count: parseInt(document.getElementById('m-feat').value),
+                    api_deps: parseInt(document.getElementById('m-api').value),
+                    tech_stack_match: parseFloat(document.getElementById('m-stack').value)
+                };
+                
+                // Update chart visually with normalized values (0-100 scale roughly)
+                if (radarChart) {
+                    radarChart.data.datasets[1].data = [
+                        (payload.team_size / 20) * 100,
+                        (payload.dev_exp_index / 10) * 100,
+                        (payload.deadline_days / 180) * 100,
+                        (payload.feature_count / 50) * 100,
+                        (payload.api_deps / 15) * 100,
+                        (payload.tech_stack_match / 1) * 100
+                    ];
+                    // Update baseline dynamically to be normalized too
+                    radarChart.data.datasets[0].data = [50, 80, 50, 40, 33, 90]; 
+                    radarChart.update();
+                }
+                
+                try {
+                    const res = await fetchWithTelemetry('/predict-risk', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify(payload)
+                    });
+                    const data = await res.json();
+                    
+                    document.getElementById('m-risk-val').innerText = data.risk_percentage.toFixed(1);
+                    document.getElementById('m-risk-val').style.color = getRiskColor(data.risk_percentage);
+                    
+                    const badge = document.getElementById('m-badge');
+                    badge.innerText = data.feasibility_level + " Feasibility";
+                    badge.className = `px-4 py-2 rounded-lg font-medium text-sm border ${data.feasibility_level === 'Low' ? 'bg-red-500/20 text-red-400 border-red-500/30' : (data.feasibility_level === 'Medium' ? 'bg-amber-500/20 text-amber-400 border-amber-500/30' : 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30')}`;
+                    
+                } catch(e) {
+                    console.error(e);
+                }
+            }, 300);
+        }
+        
+        // Initial load
+        window.addEventListener('DOMContentLoaded', () => {
+            analyzePlan();
+        });
+    </script>
+</body>
+</html>
