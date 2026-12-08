@@ -2234,6 +2234,11 @@
 
         // --- Bootstrap ---
         window.addEventListener('DOMContentLoaded', () => {
+            document.querySelectorAll('.bounce-in, .nav-bounce-in').forEach(el => {
+                el.addEventListener('animationend', () => {
+                    el.classList.remove('bounce-in', 'nav-bounce-in');
+                }, { once: true });
+            });
             initAllSliderFills();
             initPhysicsArena();
             updatePlanCharCount();
