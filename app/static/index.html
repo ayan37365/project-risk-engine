@@ -1,415 +1,1348 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Project Risk Engine Dashboard</title>
+    <title>RiskEngine</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
-            darkMode: 'class',
             theme: {
                 extend: {
+                    fontFamily: {
+                        display: ['Space Grotesk', 'Inter', 'sans-serif'],
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+                    },
                     colors: {
-                        darkBg: '#0f172a',
-                        cardBg: '#1e293b',
-                        accent: '#3b82f6',
+                        stoneBg: '#F4F2EC',
+                        stoneSoft: '#EAE6DD',
+                        carbon: {
+                            950: '#0E0F12',
+                            900: '#14161A',
+                            800: '#1F2229',
+                            700: '#2E323D',
+                            500: '#646A78',
+                            400: '#8A909E',
+                        },
+                        signal: {
+                            500: '#E84125',
+                            600: '#CF3218',
+                            100: '#FFEAE6',
+                        }
                     }
                 }
             }
         }
     </script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
     <style>
-        body { background-color: #0f172a; color: #f8fafc; }
-        .tab-content { display: none; }
-        .tab-content.active { display: block; animation: fadeIn 0.3s ease-in-out; }
-        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-        #network-graph { height: 400px; width: 100%; border-radius: 0.5rem; background-color: #1e293b; border: 1px solid #334155; }
-        
-        /* Custom scrollbar */
-        ::-webkit-scrollbar { width: 8px; }
-        ::-webkit-scrollbar-track { background: #0f172a; }
-        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
-        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+        :root {
+            color-scheme: light;
+            --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+            --smooth: cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        html {
+            scroll-behavior: smooth;
+        }
+        body {
+            background-color: #F4F2EC;
+            background-image:
+                radial-gradient(circle at 12% 8%, rgba(232, 65, 37, 0.06), transparent 36%),
+                radial-gradient(circle at 88% 18%, rgba(20, 22, 26, 0.05), transparent 40%),
+                radial-gradient(rgba(20, 22, 26, 0.065) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 28px 28px;
+            color: #14161A;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        .tabular {
+            font-variant-numeric: tabular-nums;
+        }
+        /* Tactile Floating Cards with Spring Physics */
+        .surface-card {
+            position: relative;
+            background-color: #FFFFFF;
+            border: 1px solid rgba(20, 22, 26, 0.09);
+            border-radius: 20px;
+            box-shadow: 0 2px 6px rgba(20, 22, 26, 0.03), 0 18px 40px -24px rgba(20, 22, 26, 0.14);
+            transition: transform 0.38s var(--spring), box-shadow 0.32s var(--smooth), border-color 0.22s ease;
+        }
+        .surface-card:hover {
+            border-color: rgba(20, 22, 26, 0.20);
+            box-shadow: 0 10px 22px rgba(20, 22, 26, 0.05), 0 26px 50px -22px rgba(20, 22, 26, 0.18);
+        }
+        .surface-bounce:hover {
+            transform: translateY(-5px) scale(1.016);
+        }
+        .carbon-card {
+            background-color: #14161A;
+            color: #FAF9F6;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 20px;
+            box-shadow: 0 22px 48px -20px rgba(14, 15, 18, 0.45);
+            transition: transform 0.32s cubic-bezier(0.22, 1.4, 0.36, 1), box-shadow 0.26s var(--smooth), border-color 0.2s ease;
+        }
+        .carbon-card:hover {
+            transform: translateY(-5px) scale(1.012);
+            border-color: rgba(255, 255, 255, 0.20);
+            box-shadow: 0 28px 58px -18px rgba(14, 15, 18, 0.62);
+        }
+        .inset-stone {
+            background-color: #F7F5F0;
+            border: 1px solid rgba(20, 22, 26, 0.07);
+            border-radius: 14px;
+            transition: transform 0.28s cubic-bezier(0.22, 1.4, 0.36, 1), box-shadow 0.22s ease, background-color 0.18s ease, border-color 0.18s ease;
+        }
+        .inset-stone:hover {
+            transform: translateY(-3px) scale(1.022);
+            background-color: #FFFFFF;
+            border-color: rgba(20, 22, 26, 0.16);
+            box-shadow: 0 12px 26px -12px rgba(20, 22, 26, 0.16);
+        }
+        .pop-item {
+            transition: transform 0.26s cubic-bezier(0.22, 1.4, 0.36, 1), box-shadow 0.22s ease, background-color 0.18s ease, border-color 0.18s ease;
+        }
+        .pop-item:hover {
+            transform: translateY(-3px) scale(1.018);
+            box-shadow: 0 12px 24px -10px rgba(14, 15, 18, 0.24);
+        }
+        .task-row {
+            transition: transform 0.24s cubic-bezier(0.22, 1.4, 0.36, 1), background-color 0.16s ease, box-shadow 0.2s ease;
+        }
+        .task-row:hover {
+            transform: translateY(-1px) scale(1.008);
+            box-shadow: 0 6px 16px -8px rgba(20, 22, 26, 0.16);
+        }
+        /* Spring Bouncing Buttons & Pills */
+        .spring-btn {
+            transition: transform 0.28s cubic-bezier(0.22, 1.45, 0.36, 1), background-color 0.18s ease, box-shadow 0.22s ease, border-color 0.18s ease;
+        }
+        .spring-btn:hover {
+            transform: translateY(-2.5px) scale(1.03);
+            box-shadow: 0 10px 22px -10px rgba(20, 22, 26, 0.22);
+        }
+        .spring-btn:active {
+            transform: translateY(1px) scale(0.97);
+        }
+        /* Hero Floating Subtle Badges */
+        @keyframes gentleBounce {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-5px); }
+        }
+        .hero-bob {
+            animation: gentleBounce 3.6s ease-in-out infinite;
+        }
+        .hero-bob-delay {
+            animation: gentleBounce 4.2s ease-in-out 0.8s infinite;
+        }
+        /* Crisp Professional Damped-Spring Page Entrance */
+        @keyframes wholeBounceIn {
+            0% { opacity: 0; transform: translateY(22px) scale(0.975); }
+            64% { opacity: 1; transform: translateY(-4px) scale(1.006); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes navBounceDrop {
+            0% { opacity: 0; transform: translateY(-16px) scale(0.98); }
+            65% { opacity: 1; transform: translateY(3px) scale(1.004); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .nav-bounce-in {
+            animation: navBounceDrop 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        .bounce-in {
+            animation: wholeBounceIn 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+        .delay-1 { animation-delay: 0.03s; }
+        .delay-2 { animation-delay: 0.07s; }
+        .delay-3 { animation-delay: 0.11s; }
+        .delay-4 { animation-delay: 0.15s; }
+        .delay-5 { animation-delay: 0.19s; }
+        .delay-6 { animation-delay: 0.23s; }
+        .delay-7 { animation-delay: 0.27s; }
+        /* Tab Reveal */
+        .tab-panel {
+            display: none;
+        }
+        .tab-panel.active {
+            display: block;
+            animation: springPanelIn 0.42s var(--spring);
+        }
+        @keyframes springPanelIn {
+            from { opacity: 0; transform: translateY(16px) scale(0.985); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        /* Vis.js Canvas */
+        #network-graph {
+            height: 440px;
+            width: 100%;
+            border-radius: 14px;
+            background-color: #FAF9F6;
+            background-image: radial-gradient(#D7D2C8 1.2px, transparent 1.2px);
+            background-size: 22px 22px;
+            border: 1px solid rgba(20, 22, 26, 0.09);
+            transition: height 0.3s var(--smooth);
+        }
+        #network-graph.expanded {
+            height: 620px;
+        }
+        /* Kinetic Physics Canvas in Hero */
+        #physics-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            cursor: grab;
+        }
+        #physics-canvas:active {
+            cursor: grabbing;
+        }
+        /* Precision Range Slider */
+        input[type="range"].kinetic-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 6px;
+            background: linear-gradient(90deg, #14161A var(--pct, 50%), #E4E0D6 var(--pct, 50%));
+            border-radius: 999px;
+            outline: none;
+            cursor: pointer;
+        }
+        input[type="range"].kinetic-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #FFFFFF;
+            border: 3px solid #14161A;
+            box-shadow: 0 2px 8px rgba(20, 22, 26, 0.22);
+            transition: transform 0.25s var(--spring), border-color 0.15s ease;
+        }
+        input[type="range"].kinetic-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.22);
+            border-color: #E84125;
+        }
+        input[type="range"].kinetic-slider::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #FFFFFF;
+            border: 3px solid #14161A;
+            box-shadow: 0 2px 8px rgba(20, 22, 26, 0.22);
+            cursor: pointer;
+        }
+        @keyframes toastBounce {
+            0% { opacity: 0; transform: translateY(18px) scale(0.9); }
+            70% { opacity: 1; transform: translateY(-3px) scale(1.02); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .toast-item {
+            animation: toastBounce 0.36s var(--spring);
+        }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #F4F2EC; }
+        ::-webkit-scrollbar-thumb { background: #CFC9BC; border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #B1AA9B; }
     </style>
 </head>
-<body class="flex h-screen overflow-hidden antialiased selection:bg-accent selection:text-white">
+<body class="min-h-screen flex flex-col selection:bg-carbon-900 selection:text-white">
 
-    <!-- Modals -->
+    <!-- Toast Stack -->
+    <div id="toast-container" class="fixed bottom-6 right-6 z-50 flex flex-col gap-2.5 pointer-events-none"></div>
+
+    <!-- Command Palette (Cmd/Ctrl + K) -->
+    <div id="command-modal" onclick="if(event.target===this) closeModal('command-modal')" class="hidden fixed inset-0 bg-carbon-950/45 backdrop-blur-sm z-50 flex items-start justify-center pt-24 p-4">
+        <div class="bg-white border border-carbon-900/12 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-carbon-900/8 flex items-center gap-3 bg-stoneBg/60">
+                <svg class="w-4 h-4 text-carbon-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <input id="command-search" type="text" oninput="renderCommands()" onkeydown="handleCommandKey(event)" placeholder="Jump to workspace, load preset, or configure..." class="w-full bg-transparent text-sm text-carbon-900 placeholder-carbon-400 outline-none">
+                <kbd class="text-[10px] font-mono px-2 py-0.5 rounded bg-white border border-carbon-900/12 text-carbon-500">ESC</kbd>
+            </div>
+            <div id="command-list" class="max-h-80 overflow-y-auto p-2.5 space-y-1"></div>
+        </div>
+    </div>
+
     <!-- Profile Modal -->
-    <div id="profile-modal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center">
-        <div class="bg-cardBg border border-slate-700 rounded-xl w-96 p-6 shadow-2xl">
-            <div class="flex items-center mb-6">
-                <div class="h-12 w-12 rounded-full bg-gradient-to-tr from-accent to-purple-500 flex items-center justify-center font-bold text-lg shadow-lg shadow-accent/20 mr-4 text-white">AS</div>
-                <div>
-                    <h3 class="text-xl font-semibold text-white">Ayan Saha</h3>
-                    <p class="text-sm text-slate-400">Lead Developer</p>
+    <div id="profile-modal" onclick="if(event.target===this) closeModal('profile-modal')" class="hidden fixed inset-0 bg-carbon-950/45 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white border border-carbon-900/12 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+            <div class="px-6 py-5 border-b border-carbon-900/8 bg-stoneBg/60 flex items-center justify-between">
+                <div class="flex items-center gap-3.5">
+                    <div class="h-11 w-11 rounded-xl bg-carbon-900 flex items-center justify-center font-mono text-sm font-bold text-white shadow-sm">AS</div>
+                    <div>
+                        <h3 class="text-sm font-bold text-carbon-900">Ayan Saha</h3>
+                        <p class="text-xs text-carbon-500">Lead Developer · Local Session</p>
+                    </div>
+                </div>
+                <button onclick="closeModal('profile-modal')" class="text-carbon-400 hover:text-carbon-900 p-1.5 rounded-lg transition-colors" aria-label="Close modal">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <div class="p-6 space-y-3.5 text-xs">
+                <div class="flex justify-between items-center py-2 border-b border-carbon-900/6">
+                    <span class="text-carbon-500">Model Architecture</span>
+                    <span class="text-carbon-900 font-mono font-medium">PyTorch Multi-Task MLP</span>
+                </div>
+                <div class="flex justify-between items-center py-2 border-b border-carbon-900/6">
+                    <span class="text-carbon-500">Backend Runtime</span>
+                    <span class="text-emerald-700 font-mono font-semibold">FastAPI · 127.0.0.1:8000</span>
+                </div>
+                <div class="flex justify-between items-center py-2 border-b border-carbon-900/6">
+                    <span class="text-carbon-500">Active Threshold</span>
+                    <span id="profile-threshold-val" class="text-carbon-900 font-mono font-semibold tabular">60%</span>
+                </div>
+                <div class="flex justify-between items-center py-2 border-b border-carbon-900/6">
+                    <span class="text-carbon-500">Session API Calls</span>
+                    <span id="telemetry-count" class="text-carbon-900 font-mono font-semibold tabular">0</span>
+                </div>
+                <div class="flex justify-between items-center py-2">
+                    <span class="text-carbon-500">Average Latency</span>
+                    <span id="telemetry-latency" class="text-carbon-900 font-mono font-semibold tabular">0 ms</span>
                 </div>
             </div>
-            <div class="space-y-4 mb-6 text-sm">
-                <div class="flex justify-between items-center border-b border-slate-700 pb-2">
-                    <span class="text-slate-400">Model Architecture</span>
-                    <span class="text-white text-right w-1/2">PyTorch Multi-Task MLP (Dual-Head)</span>
-                </div>
-                <div class="flex justify-between items-center border-b border-slate-700 pb-2">
-                    <span class="text-slate-400">Backend Env</span>
-                    <span class="text-emerald-400">FastAPI (127.0.0.1:8000)</span>
-                </div>
-                <div class="flex justify-between items-center border-b border-slate-700 pb-2">
-                    <span class="text-slate-400">Total API Calls</span>
-                    <span id="telemetry-count" class="text-white font-mono">0</span>
-                </div>
-                <div class="flex justify-between items-center">
-                    <span class="text-slate-400">Avg Latency</span>
-                    <span id="telemetry-latency" class="text-white font-mono">0 ms</span>
-                </div>
-            </div>
-            <div class="flex justify-end">
-                <button onclick="document.getElementById('profile-modal').classList.add('hidden')" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm">Close</button>
+            <div class="px-6 py-4 bg-stoneBg/60 border-t border-carbon-900/8 flex justify-end">
+                <button onclick="closeModal('profile-modal')" class="spring-btn px-4 py-2 bg-carbon-900 hover:bg-carbon-800 text-white rounded-xl text-xs font-semibold">Close</button>
             </div>
         </div>
     </div>
 
     <!-- Settings Modal -->
-    <div id="settings-modal" class="hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center">
-        <div class="bg-cardBg border border-slate-700 rounded-xl w-96 p-6 shadow-2xl">
-            <h3 class="text-xl font-semibold mb-4 text-white"><i class="fa-solid fa-gear mr-2 text-slate-400"></i> Settings</h3>
-            <div class="mb-6">
-                <label class="block text-sm text-slate-400 mb-2">RAG Risk Threshold (%)</label>
-                <div class="flex items-center">
-                    <input type="range" id="rag-threshold-slider" min="0" max="100" value="60" class="w-full accent-accent mr-4" oninput="document.getElementById('rag-threshold-val').innerText=this.value">
-                    <span id="rag-threshold-val" class="text-white font-mono bg-slate-800 px-2 py-1 rounded">60</span>
+    <div id="settings-modal" onclick="if(event.target===this) closeModal('settings-modal')" class="hidden fixed inset-0 bg-carbon-950/45 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white border border-carbon-900/12 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-carbon-900/8 bg-stoneBg/60 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <svg class="w-4 h-4 text-carbon-900" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+                    <h3 class="text-sm font-bold text-carbon-900">Engine Configuration</h3>
                 </div>
-                <p class="text-xs text-slate-500 mt-2">Trigger AI Mitigation Plan when risk exceeds this threshold.</p>
+                <button onclick="closeModal('settings-modal')" class="text-carbon-400 hover:text-carbon-900 p-1.5 rounded-lg transition-colors" aria-label="Close modal">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
             </div>
-            <div class="flex justify-end space-x-3">
-                <button onclick="document.getElementById('settings-modal').classList.add('hidden')" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm">Cancel</button>
-                <button onclick="saveSettings()" class="px-4 py-2 bg-accent hover:bg-blue-600 text-white rounded-lg text-sm font-medium">Save Changes</button>
+            <div class="p-6 space-y-5">
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <label for="rag-threshold-slider" class="text-xs font-semibold text-carbon-800">Mitigation Trigger Threshold</label>
+                        <span class="text-xs font-mono font-bold text-white bg-carbon-900 px-2.5 py-0.5 rounded-md tabular"><span id="rag-threshold-val">60</span>%</span>
+                    </div>
+                    <input type="range" id="rag-threshold-slider" min="0" max="100" value="60" class="kinetic-slider" oninput="syncSliderFill(this); document.getElementById('rag-threshold-val').innerText=this.value">
+                    <div class="flex items-center justify-between mt-3.5">
+                        <p class="text-[11px] text-carbon-500">Triggers action checklist above threshold.</p>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="setThresholdPreset(40)" class="px-2 py-0.5 text-[11px] font-mono bg-stoneBg hover:bg-stoneSoft border border-carbon-900/10 rounded text-carbon-800">40%</button>
+                            <button type="button" onclick="setThresholdPreset(60)" class="px-2 py-0.5 text-[11px] font-mono bg-stoneBg hover:bg-stoneSoft border border-carbon-900/10 rounded text-carbon-800">60%</button>
+                            <button type="button" onclick="setThresholdPreset(75)" class="px-2 py-0.5 text-[11px] font-mono bg-stoneBg hover:bg-stoneSoft border border-carbon-900/10 rounded text-carbon-800">75%</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="px-6 py-4 bg-stoneBg/60 border-t border-carbon-900/8 flex justify-end gap-2.5">
+                <button onclick="closeModal('settings-modal')" class="px-4 py-2 bg-white hover:bg-stoneBg border border-carbon-900/12 text-carbon-700 rounded-xl text-xs font-medium">Cancel</button>
+                <button onclick="saveSettings()" class="spring-btn px-4 py-2 bg-carbon-900 hover:bg-carbon-800 text-white rounded-xl text-xs font-semibold">Apply &amp; Re-evaluate</button>
             </div>
         </div>
     </div>
 
-    <!-- Notifications Drawer -->
-    <div id="notifications-drawer" class="hidden fixed inset-y-0 right-0 w-80 bg-cardBg border-l border-slate-700 z-50 shadow-2xl flex flex-col transform transition-transform">
-        <div class="p-4 border-b border-slate-700 flex justify-between items-center">
-            <h3 class="font-semibold text-white"><i class="fa-regular fa-bell mr-2"></i> Activity Alerts</h3>
-            <button onclick="document.getElementById('notifications-drawer').classList.add('hidden')" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
-        </div>
-        <div id="notifications-list" class="flex-1 overflow-y-auto p-4 space-y-4">
-            <div class="bg-slate-800/50 p-3 rounded-lg border border-slate-700 animate-[fadeIn_0.3s]">
-                <p class="text-xs text-emerald-400 mb-1"><i class="fa-solid fa-circle-check mr-1"></i> System Online</p>
-                <p class="text-sm text-slate-300">FastAPI Risk Engine is active and listening.</p>
+    <!-- Activity & Alerts Drawer -->
+    <div id="notifications-drawer" class="hidden fixed inset-y-0 right-0 w-96 max-w-full bg-white border-l border-carbon-900/12 z-50 shadow-2xl flex flex-col">
+        <div class="px-5 py-4 border-b border-carbon-900/8 bg-stoneBg/60 flex justify-between items-center">
+            <div class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 text-carbon-900" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                <h3 class="text-sm font-bold text-carbon-900">Activity &amp; Risk Alerts</h3>
+            </div>
+            <div class="flex items-center gap-2">
+                <button onclick="clearNotifications()" class="text-[11px] text-carbon-500 hover:text-carbon-900 px-2 py-1 rounded hover:bg-stoneSoft">Clear</button>
+                <button onclick="closeModal('notifications-drawer')" class="text-carbon-400 hover:text-carbon-900 p-1 rounded-md" aria-label="Close drawer">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
             </div>
         </div>
+        <div class="px-5 py-2.5 border-b border-carbon-900/8 flex items-center gap-2 bg-white">
+            <button id="notif-filter-all" onclick="setNotifFilter('all')" class="text-[11px] font-semibold px-3 py-1 rounded-full bg-carbon-900 text-white">All Events</button>
+            <button id="notif-filter-alerts" onclick="setNotifFilter('alert')" class="text-[11px] font-medium px-3 py-1 rounded-full text-carbon-500 hover:text-carbon-900">High Risk Only</button>
+        </div>
+        <div id="notifications-list" class="flex-1 overflow-y-auto p-4 space-y-2.5 bg-stoneBg/50"></div>
     </div>
 
-    <!-- Sidebar -->
-    <aside class="w-64 bg-cardBg border-r border-slate-800 flex flex-col transition-all duration-300">
-        <div class="h-16 flex items-center px-6 border-b border-slate-800">
-            <i class="fa-solid fa-shield-halved text-accent text-2xl mr-3"></i>
-            <h1 class="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-emerald-400">Risk Engine</h1>
-        </div>
-        
-        <nav class="flex-1 px-4 py-6 space-y-2">
-            <button onclick="switchTab('tab-plan')" id="btn-tab-plan" class="w-full flex items-center px-4 py-3 bg-accent/10 text-accent rounded-lg transition-colors group">
-                <i class="fa-solid fa-brain w-6 text-center group-hover:scale-110 transition-transform"></i>
-                <span class="ml-3 font-medium">Plan Analyzer</span>
-            </button>
-            <button onclick="switchTab('tab-repo')" id="btn-tab-repo" class="w-full flex items-center px-4 py-3 text-slate-400 hover:bg-slate-800 hover:text-slate-200 rounded-lg transition-colors group">
-                <i class="fa-brands fa-github w-6 text-center group-hover:scale-110 transition-transform"></i>
-                <span class="ml-3 font-medium">Repo Intelligence</span>
-            </button>
-            <button onclick="switchTab('tab-manual')" id="btn-tab-manual" class="w-full flex items-center px-4 py-3 text-slate-400 hover:bg-slate-800 hover:text-slate-200 rounded-lg transition-colors group">
-                <i class="fa-solid fa-sliders w-6 text-center group-hover:scale-110 transition-transform"></i>
-                <span class="ml-3 font-medium">Manual Predictor</span>
-            </button>
-        </nav>
-        
-        <div class="p-4 border-t border-slate-800">
-            <div class="flex items-center text-sm text-slate-500">
-                <div class="w-2 h-2 rounded-full bg-emerald-500 mr-2 animate-pulse"></div>
-                API Online (v1.0.0)
+    <!-- Floating Airy Top Navbar (Clean RiskEngine brand, no subtitles/features underneath) -->
+    <div class="sticky top-0 z-30 pt-4 px-4 sm:px-8 pointer-events-none">
+        <header class="nav-bounce-in pointer-events-auto max-w-[1380px] mx-auto bg-white/95 backdrop-blur-xl border border-carbon-900/10 rounded-2xl shadow-[0_10px_30px_-14px_rgba(20,22,26,0.16)] px-5 sm:px-6 h-16 flex items-center justify-between gap-4">
+            <!-- Brand (no features underneath) -->
+            <div class="flex items-center gap-3 shrink-0">
+                <div class="spring-btn h-9 w-9 rounded-xl bg-carbon-900 text-white flex items-center justify-center shadow-sm cursor-pointer" onclick="window.scrollTo({top:0,behavior:'smooth'})">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+                </div>
+                <span class="font-display text-lg font-bold tracking-tight text-carbon-900">RiskEngine</span>
             </div>
-        </div>
-    </aside>
 
-    <!-- Main Content -->
-    <main class="flex-1 flex flex-col h-screen overflow-y-auto bg-darkBg">
-        <header class="h-16 flex items-center justify-between px-8 border-b border-slate-800 bg-darkBg/80 backdrop-blur-md sticky top-0 z-10">
-            <h2 id="page-title" class="text-lg font-semibold text-slate-200">Plan & Workflow Analyzer</h2>
-            <div class="flex items-center space-x-4">
-                <button onclick="document.getElementById('notifications-drawer').classList.remove('hidden')" class="p-2 text-slate-400 hover:text-white transition-colors"><i class="fa-solid fa-bell"></i></button>
-                <button onclick="document.getElementById('settings-modal').classList.remove('hidden')" class="p-2 text-slate-400 hover:text-white transition-colors"><i class="fa-solid fa-gear"></i></button>
-                <button onclick="document.getElementById('profile-modal').classList.remove('hidden')" class="h-8 w-8 rounded-full bg-gradient-to-tr from-accent to-purple-500 flex items-center justify-center font-bold text-sm shadow-lg shadow-accent/20 text-white cursor-pointer hover:ring-2 hover:ring-accent transition-all">AS</button>
+            <!-- Centered Pill Tabs -->
+            <nav class="hidden md:flex items-center gap-1.5 p-1 rounded-full bg-stoneBg border border-carbon-900/8">
+                <button onclick="switchTab('tab-plan', true)" id="btn-tab-plan" class="spring-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-carbon-900 text-white shadow-sm">Plan Analyzer</button>
+                <button onclick="switchTab('tab-repo', true)" id="btn-tab-repo" class="spring-btn px-4 py-1.5 rounded-full text-xs font-medium text-carbon-500 hover:text-carbon-900">Repository Audit</button>
+                <button onclick="switchTab('tab-manual', true)" id="btn-tab-manual" class="spring-btn px-4 py-1.5 rounded-full text-xs font-medium text-carbon-500 hover:text-carbon-900">Parameter Simulator</button>
+            </nav>
+
+            <!-- Right Controls -->
+            <div class="flex items-center gap-2 shrink-0">
+                <button onclick="openCommandPalette()" class="spring-btn hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-stoneBg hover:bg-stoneSoft border border-carbon-900/8 text-xs text-carbon-700">
+                    <svg class="w-3.5 h-3.5 text-carbon-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                    <span class="font-medium">Commands</span>
+                    <kbd class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white border border-carbon-900/10 text-carbon-500">⌘K</kbd>
+                </button>
+
+                <div class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stoneBg border border-carbon-900/8 text-[11px]">
+                    <span id="health-dot" class="w-2 h-2 rounded-full bg-carbon-400"></span>
+                    <span id="health-label" class="text-carbon-700 font-medium">Checking</span>
+                    <span id="health-ping" class="font-mono text-carbon-500 tabular">--</span>
+                </div>
+
+                <button onclick="openModal('settings-modal')" class="spring-btn hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-stoneBg hover:bg-stoneSoft border border-carbon-900/8 text-xs text-carbon-700">
+                    <span>Threshold</span>
+                    <span id="header-threshold-badge" class="font-mono font-bold text-carbon-900 tabular">60%</span>
+                </button>
+
+                <button onclick="openDrawer()" class="spring-btn relative p-2 text-carbon-500 hover:text-carbon-900 hover:bg-stoneBg rounded-xl" aria-label="Open activity alerts">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                    <span id="notif-unread-dot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-signal-500 ring-2 ring-white"></span>
+                </button>
+
+                <button onclick="openModal('settings-modal')" class="spring-btn p-2 text-carbon-500 hover:text-carbon-900 hover:bg-stoneBg rounded-xl" aria-label="Open settings">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+
+                <button onclick="openModal('profile-modal')" class="spring-btn ml-0.5 h-9 w-9 rounded-xl bg-carbon-900 hover:bg-signal-500 text-white flex items-center justify-center font-mono text-xs font-bold shadow-sm" aria-label="Open profile">
+                    AS
+                </button>
             </div>
         </header>
 
-        <div class="p-8 max-w-7xl mx-auto w-full">
-            
-            <!-- Tab 1: Plan Analyzer -->
-            <div id="tab-plan" class="tab-content active">
-                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                    
-                    <!-- Left Column: Inputs -->
-                    <div class="lg:col-span-1 space-y-6">
-                        <div class="bg-cardBg p-6 rounded-xl border border-slate-800 shadow-xl">
-                            <h3 class="text-lg font-medium mb-4 flex items-center"><i class="fa-solid fa-pen-to-square text-accent mr-2"></i> Project Plan</h3>
-                            
-                            <div class="space-y-4">
-                                <div>
-                                    <label class="block text-sm text-slate-400 mb-1">Description</label>
-                                    <textarea id="plan-text" rows="4" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 text-sm focus:ring-2 focus:ring-accent focus:border-transparent outline-none resize-none transition-all" placeholder="e.g., Build a microservices e-commerce app with Stripe and Firebase in 14 days...">Build a massive microservices crypto banking app with payment gateways, OAuth, custom blockchain bridges, real-time analytics, and AI fraud detection in 5 days with 2 junior developers.</textarea>
-                                </div>
-                                
-                                <div class="grid grid-cols-2 gap-4">
-                                    <div>
-                                        <label class="block text-xs text-slate-400 mb-1">Team Size: <span id="plan-team-val" class="text-white">2</span></label>
-                                        <input type="range" id="plan-team" min="1" max="20" value="2" class="w-full accent-accent" oninput="document.getElementById('plan-team-val').innerText=this.value">
-                                    </div>
-                                    <div>
-                                        <label class="block text-xs text-slate-400 mb-1">Dev Exp (1-10): <span id="plan-exp-val" class="text-white">2.0</span></label>
-                                        <input type="range" id="plan-exp" min="1" max="10" step="0.5" value="2.0" class="w-full accent-accent" oninput="document.getElementById('plan-exp-val').innerText=this.value">
-                                    </div>
-                                    <div>
-                                        <label class="block text-xs text-slate-400 mb-1">Deadline (Days): <span id="plan-deadline-val" class="text-white">5</span></label>
-                                        <input type="range" id="plan-deadline" min="7" max="180" value="5" class="w-full accent-accent" oninput="document.getElementById('plan-deadline-val').innerText=this.value">
-                                    </div>
-                                    <div>
-                                        <label class="block text-xs text-slate-400 mb-1">Stack Match (0-1): <span id="plan-stack-val" class="text-white">0.5</span></label>
-                                        <input type="range" id="plan-stack" min="0" max="1" step="0.1" value="0.5" class="w-full accent-accent" oninput="document.getElementById('plan-stack-val').innerText=this.value">
-                                    </div>
-                                </div>
-                                
-                                <button onclick="analyzePlan()" class="w-full py-3 bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 text-white rounded-lg font-medium shadow-lg shadow-blue-500/25 transition-all transform hover:-translate-y-0.5 flex justify-center items-center">
-                                    <span id="plan-btn-text">Analyze Plan</span>
-                                    <i id="plan-spinner" class="fa-solid fa-circle-notch fa-spin ml-2 hidden"></i>
-                                </button>
-                            </div>
-                        </div>
-                        
-                        <!-- Risk Gauge Card -->
-                        <div class="bg-cardBg p-6 rounded-xl border border-slate-800 shadow-xl flex flex-col items-center justify-center relative overflow-hidden group">
-                            <div class="absolute -right-6 -top-6 w-24 h-24 bg-accent/10 rounded-full blur-2xl group-hover:bg-accent/20 transition-all"></div>
-                            
-                            <h3 class="text-sm text-slate-400 w-full text-left mb-2 uppercase tracking-wider font-semibold">Predicted Risk</h3>
-                            
-                            <div class="relative w-40 h-40 flex items-center justify-center mt-4">
-                                <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
-                                    <circle cx="50" cy="50" r="45" fill="none" stroke="#334155" stroke-width="10"></circle>
-                                    <circle id="plan-risk-circle" cx="50" cy="50" r="45" fill="none" stroke="#ef4444" stroke-width="10" stroke-dasharray="283" stroke-dashoffset="283" class="transition-all duration-1000 ease-out"></circle>
-                                </svg>
-                                <div class="absolute flex flex-col items-center">
-                                    <span id="plan-risk-text" class="text-4xl font-bold text-white">--%</span>
-                                    <span id="plan-feasibility-badge" class="mt-1 text-xs px-2 py-1 bg-slate-800 text-slate-300 rounded-full border border-slate-700">Unknown</span>
-                                </div>
-                            </div>
-                            
-                            <div class="w-full mt-6 grid grid-cols-2 gap-4 text-center">
-                                <div class="bg-slate-900/50 p-2 rounded-lg border border-slate-800/50">
-                                    <p class="text-xs text-slate-500">Complexity</p>
-                                    <p id="plan-complexity-text" class="text-lg font-semibold text-slate-200">--</p>
-                                </div>
-                                <div class="bg-slate-900/50 p-2 rounded-lg border border-slate-800/50">
-                                    <p class="text-xs text-slate-500">Critical Path</p>
-                                    <p id="plan-path-text" class="text-lg font-semibold text-slate-200">--</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <!-- Right Column: Graph & Mitigation -->
-                    <div class="lg:col-span-2 space-y-6">
-                        
-                        <!-- Graph Card -->
-                        <div class="bg-cardBg p-6 rounded-xl border border-slate-800 shadow-xl">
-                            <div class="flex justify-between items-center mb-4">
-                                <h3 class="text-lg font-medium flex items-center"><i class="fa-solid fa-project-diagram text-purple-400 mr-2"></i> Workflow DAG</h3>
-                                <span class="text-xs text-slate-500 bg-slate-900 px-2 py-1 rounded border border-slate-700">Interactive</span>
-                            </div>
-                            <div id="network-graph" class="w-full flex items-center justify-center text-slate-500">
-                                Run analysis to generate graph
-                            </div>
-                        </div>
-                        
-                        <!-- Task Table Card -->
-                        <div class="bg-cardBg p-6 rounded-xl border border-slate-800 shadow-xl mt-6">
-                            <h3 class="text-lg font-medium flex items-center mb-4"><i class="fa-solid fa-list-check text-blue-400 mr-2"></i> Detailed Task & Execution Breakdown</h3>
-                            
-                            <div class="mb-4">
-                                <span class="text-xs text-slate-400 uppercase tracking-wider font-semibold">Detected APIs:</span>
-                                <div id="api-badge-list" class="flex flex-wrap gap-2 mt-2">
-                                    <span class="text-xs bg-slate-800 text-slate-500 px-2 py-1 rounded border border-slate-700">None</span>
-                                </div>
-                            </div>
-                            
-                            <div class="overflow-x-auto rounded-lg border border-slate-700">
-                                <table class="w-full text-left text-sm text-slate-300">
-                                    <thead class="bg-slate-800/50 text-xs uppercase text-slate-400 border-b border-slate-700">
-                                        <tr>
-                                            <th class="px-4 py-3">Task Name</th>
-                                            <th class="px-4 py-3">Status</th>
-                                            <th class="px-4 py-3">Chain Pos</th>
-                                            <th class="px-4 py-3 text-right">Risk Factor</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="task-table-body" class="divide-y divide-slate-700">
-                                        <tr><td colspan="4" class="px-4 py-4 text-center text-slate-500">Run analysis to populate table</td></tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                        
-                        <!-- Mitigation Plan -->
-                        <div id="mitigation-panel" class="bg-cardBg p-6 rounded-xl border border-slate-800 shadow-xl hidden relative overflow-hidden">
-                            <div class="absolute top-0 left-0 w-1 h-full bg-emerald-500"></div>
-                            <h3 class="text-lg font-medium mb-4 flex items-center"><i class="fa-solid fa-wand-magic-sparkles text-emerald-400 mr-2"></i> AI Mitigation Plan</h3>
-                            <div id="mitigation-content" class="space-y-3">
-                                <!-- Cards injected via JS -->
-                            </div>
-                        </div>
-                        
-                    </div>
+        <!-- Mobile Tab Row -->
+        <div class="md:hidden mt-2 max-w-[1380px] mx-auto pointer-events-auto flex items-center gap-2 overflow-x-auto pb-1">
+            <button onclick="switchTab('tab-plan', true)" id="mbtn-tab-plan" class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-carbon-900 text-white shrink-0">Plan Analyzer</button>
+            <button onclick="switchTab('tab-repo', true)" id="mbtn-tab-repo" class="px-3.5 py-1.5 rounded-full text-xs font-medium bg-white border border-carbon-900/10 text-carbon-700 shrink-0">Repository Audit</button>
+            <button onclick="switchTab('tab-manual', true)" id="mbtn-tab-manual" class="px-3.5 py-1.5 rounded-full text-xs font-medium bg-white border border-carbon-900/10 text-carbon-700 shrink-0">Parameter Simulator</button>
+        </div>
+    </div>
+
+    <!-- Kinetic Bouncing Landing Hero Stage -->
+    <section id="landing-hero" class="max-w-[1380px] w-full mx-auto px-4 sm:px-8 pt-10 pb-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+            <!-- Editorial Copy & Kinetic Actions -->
+            <div class="lg:col-span-6 space-y-7 py-4">
+                <div class="bounce-in delay-1 inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-white border border-carbon-900/10 shadow-2xs">
+                    <span class="w-2 h-2 rounded-full bg-signal-500 animate-ping"></span>
+                    <span class="text-xs font-mono font-medium text-carbon-700">Live Simulation Engine · Drag &amp; Bounce Nodes</span>
                 </div>
-            </div>
-            
-            <!-- Tab 2: Repo Intelligence -->
-            <div id="tab-repo" class="tab-content">
-                <div class="bg-cardBg p-6 rounded-xl border border-slate-800 shadow-xl mb-6">
-                    <h3 class="text-lg font-medium mb-4 flex items-center"><i class="fa-brands fa-github text-slate-300 mr-2"></i> Repository Scanner</h3>
-                    
-                    <div class="flex space-x-4">
-                        <div class="relative flex-1">
-                            <i class="fa-solid fa-search absolute left-4 top-3.5 text-slate-500"></i>
-                            <input type="text" id="repo-url" class="w-full bg-slate-900 border border-slate-700 rounded-lg py-3 pl-10 pr-4 text-sm focus:ring-2 focus:ring-accent focus:border-transparent outline-none transition-all" placeholder="https://github.com/user/repository">
-                        </div>
-                        <button onclick="analyzeRepo()" class="px-6 py-3 bg-slate-700 hover:bg-slate-600 text-white rounded-lg font-medium shadow-lg transition-colors flex justify-center items-center">
-                            <span id="repo-btn-text">Scan</span>
-                            <i id="repo-spinner" class="fa-solid fa-circle-notch fa-spin ml-2 hidden"></i>
-                        </button>
-                    </div>
-                </div>
-                
-                <div id="repo-results" class="hidden grid grid-cols-1 md:grid-cols-4 gap-6">
-                    <!-- Metrics -->
-                    <div class="md:col-span-3 grid grid-cols-1 md:grid-cols-3 gap-6">
-                        <div class="bg-cardBg p-6 rounded-xl border border-slate-800 shadow-xl flex flex-col justify-center relative overflow-hidden">
-                            <i class="fa-solid fa-users absolute -right-4 -bottom-4 text-6xl text-slate-800/50"></i>
-                            <p class="text-sm text-slate-400 mb-1">Active Contributors</p>
-                            <p id="repo-contributors" class="text-3xl font-bold text-white">--</p>
-                        </div>
-                        <div class="bg-cardBg p-6 rounded-xl border border-slate-800 shadow-xl flex flex-col justify-center relative overflow-hidden">
-                            <i class="fa-regular fa-circle-dot absolute -right-4 -bottom-4 text-6xl text-slate-800/50"></i>
-                            <p class="text-sm text-slate-400 mb-1">Open Issues</p>
-                            <p id="repo-issues" class="text-3xl font-bold text-white">--</p>
-                        </div>
-                        <div class="bg-cardBg p-6 rounded-xl border border-slate-800 shadow-xl flex flex-col justify-center relative overflow-hidden">
-                            <i class="fa-solid fa-cubes absolute -right-4 -bottom-4 text-6xl text-slate-800/50"></i>
-                            <p class="text-sm text-slate-400 mb-1">Dependencies</p>
-                            <p id="repo-deps" class="text-3xl font-bold text-white">--</p>
-                        </div>
-                        
-                        <!-- Complexity Breakdown -->
-                        <div class="md:col-span-3 bg-cardBg p-6 rounded-xl border border-slate-800 shadow-xl">
-                            <h3 class="text-sm text-slate-400 mb-4 uppercase tracking-wider font-semibold">Complexity Breakdown</h3>
-                            <div class="space-y-4">
-                                <div>
-                                    <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Code Churn</span><span id="repo-churn-val" class="text-emerald-400">--</span></div>
-                                    <div class="w-full bg-slate-900 rounded-full h-2"><div id="repo-churn-bar" class="bg-emerald-500 h-2 rounded-full" style="width: 0%"></div></div>
-                                </div>
-                                <div>
-                                    <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Test Coverage</span><span id="repo-test-val" class="text-blue-400">--</span></div>
-                                    <div class="w-full bg-slate-900 rounded-full h-2"><div id="repo-test-bar" class="bg-blue-500 h-2 rounded-full" style="width: 0%"></div></div>
-                                </div>
-                                <div>
-                                    <div class="flex justify-between text-xs mb-1"><span class="text-slate-300">Legacy Code</span><span id="repo-legacy-val" class="text-amber-400">--</span></div>
-                                    <div class="w-full bg-slate-900 rounded-full h-2"><div id="repo-legacy-bar" class="bg-amber-500 h-2 rounded-full" style="width: 0%"></div></div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <!-- Risk -->
-                    <div class="bg-cardBg p-6 rounded-xl border border-slate-800 shadow-xl flex flex-col items-center justify-center">
-                        <h3 class="text-sm text-slate-400 w-full text-left mb-2 uppercase tracking-wider font-semibold">Repo Risk Score</h3>
-                        <div class="relative w-32 h-32 flex items-center justify-center mt-4">
-                            <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
-                                <circle cx="50" cy="50" r="45" fill="none" stroke="#334155" stroke-width="10"></circle>
-                                <circle id="repo-risk-circle" cx="50" cy="50" r="45" fill="none" stroke="#fbbf24" stroke-width="10" stroke-dasharray="283" stroke-dashoffset="283" class="transition-all duration-1000 ease-out"></circle>
-                            </svg>
-                            <div class="absolute flex flex-col items-center">
-                                <span id="repo-risk-text" class="text-2xl font-bold text-white">--%</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            
-            <!-- Tab 3: Manual Predictor -->
-            <div id="tab-manual" class="tab-content">
-                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    
-                    <!-- Sliders -->
-                    <div class="bg-cardBg p-6 rounded-xl border border-slate-800 shadow-xl space-y-6">
-                        <h3 class="text-lg font-medium flex items-center"><i class="fa-solid fa-sliders text-amber-400 mr-2"></i> Direct Feature Vectors</h3>
-                        
-                        <div class="space-y-4">
-                            <div>
-                                <div class="flex justify-between"><label class="text-xs text-slate-400">Team Size</label><span id="m-team-val" class="text-white text-xs">4</span></div>
-                                <input type="range" id="m-team" min="1" max="20" value="4" class="w-full accent-amber-500" oninput="updateManual()">
-                            </div>
-                            <div>
-                                <div class="flex justify-between"><label class="text-xs text-slate-400">Dev Exp Index (1-10)</label><span id="m-exp-val" class="text-white text-xs">5.0</span></div>
-                                <input type="range" id="m-exp" min="1" max="10" step="0.5" value="5.0" class="w-full accent-amber-500" oninput="updateManual()">
-                            </div>
-                            <div>
-                                <div class="flex justify-between"><label class="text-xs text-slate-400">Deadline Days</label><span id="m-dead-val" class="text-white text-xs">30</span></div>
-                                <input type="range" id="m-dead" min="7" max="180" value="30" class="w-full accent-amber-500" oninput="updateManual()">
-                            </div>
-                            <div>
-                                <div class="flex justify-between"><label class="text-xs text-slate-400">Feature Count</label><span id="m-feat-val" class="text-white text-xs">15</span></div>
-                                <input type="range" id="m-feat" min="5" max="50" value="15" class="w-full accent-amber-500" oninput="updateManual()">
-                            </div>
-                            <div>
-                                <div class="flex justify-between"><label class="text-xs text-slate-400">API Dependencies</label><span id="m-api-val" class="text-white text-xs">3</span></div>
-                                <input type="range" id="m-api" min="1" max="15" value="3" class="w-full accent-amber-500" oninput="updateManual()">
-                            </div>
-                            <div>
-                                <div class="flex justify-between"><label class="text-xs text-slate-400">Tech Stack Match (0-1)</label><span id="m-stack-val" class="text-white text-xs">0.8</span></div>
-                                <input type="range" id="m-stack" min="0" max="1" step="0.1" value="0.8" class="w-full accent-amber-500" oninput="updateManual()">
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <!-- Radar Chart & Result -->
-                    <div class="space-y-6">
-                        <div class="bg-cardBg p-6 rounded-xl border border-slate-800 shadow-xl flex items-center justify-between">
-                            <div>
-                                <p class="text-sm text-slate-400 mb-1">Live Risk Prediction</p>
-                                <p class="text-3xl font-bold flex items-baseline"><span id="m-risk-val" class="text-white">--</span><span class="text-lg text-slate-500 ml-1">%</span></p>
-                            </div>
-                            <div id="m-badge" class="px-4 py-2 rounded-lg font-medium text-sm border bg-slate-800 text-slate-400 border-slate-700">Awaiting Input</div>
-                        </div>
-                        
-                        <div class="bg-cardBg p-6 rounded-xl border border-slate-800 shadow-xl flex justify-center items-center h-80 relative">
-                            <canvas id="radarChart"></canvas>
-                        </div>
-                    </div>
-                    
+
+                <h1 class="bounce-in delay-2 font-display text-4xl sm:text-5xl xl:text-[56px] font-bold tracking-tight leading-[1.06] text-carbon-950">
+                    Predict delivery risk before bottlenecks compound.
+                </h1>
+
+                <p class="bounce-in delay-3 text-base sm:text-lg text-carbon-500 leading-relaxed max-w-xl">
+                    Model scope density, dependency graphs, and team constraints in real time. Built for fast scenario testing with zero clutter.
+                </p>
+
+                <div class="bounce-in delay-4 flex flex-wrap items-center gap-3.5 pt-1">
+                    <button onclick="scrollToWorkspace()" class="spring-btn px-6 py-3.5 rounded-full bg-carbon-900 hover:bg-signal-500 text-white text-sm font-semibold shadow-lg shadow-carbon-900/15 flex items-center gap-2.5">
+                        <span>Open Workbench</span>
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+                    </button>
+                    <button onclick="triggerPhysicsBurst()" class="spring-btn px-5 py-3.5 rounded-full bg-white hover:bg-stoneSoft border border-carbon-900/12 text-carbon-900 text-sm font-semibold shadow-xs">
+                        Bounce Nodes
+                    </button>
+                    <a href="/docs" target="_blank" rel="noopener noreferrer" class="spring-btn px-4 py-3.5 rounded-full text-sm font-medium text-carbon-700 hover:text-carbon-950 flex items-center gap-1.5">
+                        <span>API Docs</span>
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+                    </a>
                 </div>
             </div>
 
+            <!-- Interactive Elastic Physics Arena -->
+            <div class="lg:col-span-6 bounce-in delay-3">
+                <div class="surface-card p-3 relative overflow-hidden">
+                    <div class="rounded-[14px] bg-carbon-950 relative h-[350px] sm:h-[390px] overflow-hidden">
+                        <canvas id="physics-canvas"></canvas>
+
+                        <!-- Floating HUD overlays inside Physics Canvas -->
+                        <div class="absolute top-4 left-4 pointer-events-none flex items-center gap-2">
+                            <span class="px-2.5 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/15 text-[11px] font-mono text-white/90">Elastic Physics · Live Risk Sync</span>
+                        </div>
+                        <div class="hero-bob absolute bottom-4 left-4 pointer-events-none px-3.5 py-2 rounded-xl bg-white/95 text-carbon-950 shadow-lg flex items-center gap-3">
+                            <span class="text-[11px] font-mono uppercase tracking-wider text-carbon-500">Active Risk</span>
+                            <span id="hero-live-risk" class="text-sm font-mono font-bold text-signal-500 tabular">--%</span>
+                        </div>
+                        <div class="hero-bob-delay absolute bottom-4 right-4 pointer-events-none px-3.5 py-2 rounded-xl bg-white/10 backdrop-blur-md border border-white/15 text-white text-[11px] font-mono">
+                            Drag or hover to repel
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
+    </section>
+
+    <!-- Spacious Divider Anchor -->
+    <div id="workspace-anchor" class="bounce-in delay-5 max-w-[1380px] w-full mx-auto px-4 sm:px-8 pt-6 pb-2">
+        <div class="border-t border-carbon-900/10 pt-8 flex flex-wrap items-end justify-between gap-4">
+            <div>
+                <div class="flex items-center gap-3">
+                    <h2 id="page-title" class="font-display text-2xl sm:text-3xl font-bold tracking-tight text-carbon-950">Plan &amp; Workflow Analyzer</h2>
+                    <span id="live-delta-pill" class="hidden text-xs font-mono font-semibold px-3 py-1 rounded-full border"></span>
+                </div>
+                <p id="page-subtitle" class="text-sm text-carbon-500 mt-1">Real-time feasibility scoring, critical-path extraction, and dependency diagnostics.</p>
+            </div>
+            <button onclick="openCommandPalette()" class="spring-btn xl:hidden px-3.5 py-2 rounded-xl bg-white border border-carbon-900/10 text-xs font-semibold text-carbon-800">Commands ⌘K</button>
+        </div>
+    </div>
+
+    <!-- Main Spacious Workspace -->
+    <main class="flex-1 max-w-[1380px] w-full mx-auto px-4 sm:px-8 py-8 space-y-10">
+
+        <!-- TAB 1: PLAN ANALYZER -->
+        <section id="tab-plan" class="tab-panel active space-y-10">
+
+            <!-- Spacious 4-Card KPI Strip -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div class="bounce-in delay-4 carbon-card p-6 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="text-[11px] font-mono uppercase tracking-wider text-white/60">Predicted Risk</p>
+                        <div class="flex flex-wrap items-center gap-2 mt-2">
+                            <span id="kpi-risk-val" class="font-display text-3xl font-bold text-white tabular">--%</span>
+                            <span id="plan-feasibility-badge" class="whitespace-nowrap text-[11px] font-semibold px-2.5 py-0.5 rounded-full border bg-white/10 text-white border-white/15">Pending</span>
+                        </div>
+                    </div>
+                    <div class="h-12 w-12 rounded-2xl bg-white/10 flex items-center justify-center text-white shrink-0">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
+                    </div>
+                </div>
+
+                <div class="bounce-in delay-5 surface-card surface-bounce p-6 flex items-center justify-between">
+                    <div>
+                        <p class="text-[11px] font-mono uppercase tracking-wider text-carbon-500">Complexity Index</p>
+                        <p id="plan-complexity-text" class="font-display text-3xl font-bold text-carbon-950 mt-2 tabular">--</p>
+                    </div>
+                    <div class="h-12 w-12 rounded-2xl bg-stoneBg border border-carbon-900/6 flex items-center justify-center text-carbon-800 shrink-0">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+                    </div>
+                </div>
+
+                <div class="bounce-in delay-6 surface-card surface-bounce p-6 flex items-center justify-between">
+                    <div>
+                        <p class="text-[11px] font-mono uppercase tracking-wider text-carbon-500">Critical Path Depth</p>
+                        <p id="plan-path-text" class="font-display text-3xl font-bold text-carbon-950 mt-2 tabular">--</p>
+                    </div>
+                    <div class="h-12 w-12 rounded-2xl bg-stoneBg border border-carbon-900/6 flex items-center justify-center text-carbon-800 shrink-0">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
+                    </div>
+                </div>
+
+                <div class="bounce-in delay-7 surface-card surface-bounce p-6 flex items-center justify-between">
+                    <div>
+                        <p class="text-[11px] font-mono uppercase tracking-wider text-carbon-500">Modules / Bottlenecks</p>
+                        <p class="font-display text-3xl font-bold text-carbon-950 mt-2 tabular"><span id="plan-modules-text">--</span><span class="text-lg text-carbon-400 mx-1">/</span><span id="plan-bottleneck-count" class="text-signal-500">--</span></p>
+                    </div>
+                    <div class="h-12 w-12 rounded-2xl bg-stoneBg border border-carbon-900/6 flex items-center justify-center text-carbon-800 shrink-0">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main 2-Column Workspace Grid with Generous Gaps -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+                <!-- Left Column (4 cols) -->
+                <div class="lg:col-span-4 space-y-8">
+                    <!-- Specification Card -->
+                    <div class="surface-card p-6 sm:p-7 space-y-6">
+                        <div class="flex items-center justify-between">
+                            <h3 class="font-display text-base font-bold text-carbon-950">Project Specification</h3>
+                            <span class="text-[11px] font-mono text-carbon-500 bg-stoneBg px-2.5 py-1 rounded-lg border border-carbon-900/6">/analyze-plan</span>
+                        </div>
+
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="applyPlanPreset('crypto')" class="spring-btn text-xs font-medium px-3 py-1.5 rounded-full bg-stoneBg hover:bg-carbon-900 hover:text-white border border-carbon-900/8 text-carbon-700">High-Risk Fintech</button>
+                            <button type="button" onclick="applyPlanPreset('ecommerce')" class="spring-btn text-xs font-medium px-3 py-1.5 rounded-full bg-stoneBg hover:bg-carbon-900 hover:text-white border border-carbon-900/8 text-carbon-700">E-Commerce MVP</button>
+                            <button type="button" onclick="applyPlanPreset('portfolio')" class="spring-btn text-xs font-medium px-3 py-1.5 rounded-full bg-stoneBg hover:bg-carbon-900 hover:text-white border border-carbon-900/8 text-carbon-700">Static Site</button>
+                        </div>
+
+                        <div class="space-y-5">
+                            <div>
+                                <div class="flex items-center justify-between mb-2">
+                                    <label for="plan-text" class="text-xs font-semibold text-carbon-700">Scope Description</label>
+                                    <span id="plan-char-count" class="text-[11px] font-mono text-carbon-400 tabular">0 chars</span>
+                                </div>
+                                <textarea id="plan-text" rows="4" oninput="updatePlanCharCount()" class="w-full bg-stoneBg/70 border border-carbon-900/12 focus:border-carbon-900 focus:bg-white rounded-xl p-3.5 text-xs leading-relaxed text-carbon-900 placeholder-carbon-400 outline-none resize-none transition-all" placeholder="Describe architecture, integrations, modules, and timeline...">Build a massive microservices crypto banking app with payment gateways, OAuth, custom blockchain bridges, real-time analytics, and AI fraud detection in 5 days with 2 junior developers.</textarea>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-x-5 gap-y-5 pt-1">
+                                <div>
+                                    <div class="flex justify-between text-xs mb-2">
+                                        <label for="plan-team" class="text-carbon-600 font-medium">Team Size</label>
+                                        <span id="plan-team-val" class="font-mono font-bold text-carbon-950 tabular">2</span>
+                                    </div>
+                                    <input type="range" id="plan-team" min="1" max="20" value="2" class="kinetic-slider" oninput="syncSliderFill(this); document.getElementById('plan-team-val').innerText=this.value">
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-xs mb-2">
+                                        <label for="plan-exp" class="text-carbon-600 font-medium">Dev Exp (1-10)</label>
+                                        <span id="plan-exp-val" class="font-mono font-bold text-carbon-950 tabular">2.0</span>
+                                    </div>
+                                    <input type="range" id="plan-exp" min="1" max="10" step="0.5" value="2.0" class="kinetic-slider" oninput="syncSliderFill(this); document.getElementById('plan-exp-val').innerText=parseFloat(this.value).toFixed(1)">
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-xs mb-2">
+                                        <label for="plan-deadline" class="text-carbon-600 font-medium">Deadline (Days)</label>
+                                        <span id="plan-deadline-val" class="font-mono font-bold text-carbon-950 tabular">5</span>
+                                    </div>
+                                    <input type="range" id="plan-deadline" min="1" max="180" value="5" class="kinetic-slider" oninput="syncSliderFill(this); document.getElementById('plan-deadline-val').innerText=this.value">
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-xs mb-2">
+                                        <label for="plan-stack" class="text-carbon-600 font-medium">Stack Match</label>
+                                        <span id="plan-stack-val" class="font-mono font-bold text-carbon-950 tabular">0.5</span>
+                                    </div>
+                                    <input type="range" id="plan-stack" min="0" max="1" step="0.1" value="0.5" class="kinetic-slider" oninput="syncSliderFill(this); document.getElementById('plan-stack-val').innerText=parseFloat(this.value).toFixed(1)">
+                                </div>
+                            </div>
+
+                            <button onclick="analyzePlan()" id="plan-submit-btn" class="spring-btn w-full py-3.5 px-5 bg-carbon-900 hover:bg-signal-500 text-white rounded-xl text-xs font-semibold shadow-md flex justify-center items-center gap-2">
+                                <span id="plan-btn-text">Run Risk Analysis</span>
+                                <svg id="plan-spinner" class="w-3.5 h-3.5 animate-spin hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Risk Telemetry & Driver Bars -->
+                    <div class="surface-card surface-bounce p-6 sm:p-7 space-y-6">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-xs font-mono uppercase tracking-wider text-carbon-500 font-semibold">Risk Telemetry &amp; Drivers</h3>
+                            <span id="plan-threshold-status" class="text-[11px] font-mono text-carbon-500">Threshold 60%</span>
+                        </div>
+
+                        <div class="flex items-center justify-center py-2">
+                            <div class="relative w-44 h-44 flex items-center justify-center">
+                                <svg class="w-full h-full transform -rotate-90" viewBox="0 0 120 120">
+                                    <circle cx="60" cy="60" r="54" fill="none" stroke="rgba(20, 22, 26, 0.12)" stroke-width="1.5" stroke-dasharray="3 5"></circle>
+                                    <circle cx="60" cy="60" r="46" fill="none" stroke="#ECE8DF" stroke-width="9"></circle>
+                                    <circle id="plan-risk-circle" cx="60" cy="60" r="46" fill="none" stroke="#E84125" stroke-width="9" stroke-linecap="round" stroke-dasharray="289.03" stroke-dashoffset="289.03" class="transition-all duration-700 ease-out"></circle>
+                                </svg>
+                                <div class="absolute flex flex-col items-center">
+                                    <span id="plan-risk-text" class="font-display text-3xl font-bold text-carbon-950 tabular">--%</span>
+                                    <span class="text-[10px] font-mono uppercase tracking-widest text-carbon-400 mt-1">Risk Score</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="space-y-4 pt-3 border-t border-carbon-900/8">
+                            <div>
+                                <div class="flex justify-between text-xs mb-1.5">
+                                    <span class="text-carbon-600 font-medium">Timeline Compression</span>
+                                    <span id="drv-time-val" class="font-mono font-semibold text-carbon-900 tabular">--</span>
+                                </div>
+                                <div class="w-full h-2 bg-stoneBg rounded-full overflow-hidden">
+                                    <div id="drv-time-bar" class="h-full bg-signal-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-xs mb-1.5">
+                                    <span class="text-carbon-600 font-medium">Scope &amp; API Coupling</span>
+                                    <span id="drv-scope-val" class="font-mono font-semibold text-carbon-900 tabular">--</span>
+                                </div>
+                                <div class="w-full h-2 bg-stoneBg rounded-full overflow-hidden">
+                                    <div id="drv-scope-bar" class="h-full bg-carbon-900 rounded-full transition-all duration-500" style="width: 0%"></div>
+                                </div>
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-xs mb-1.5">
+                                    <span class="text-carbon-600 font-medium">Team Readiness</span>
+                                    <span id="drv-team-val" class="font-mono font-semibold text-emerald-700 tabular">--</span>
+                                </div>
+                                <div class="w-full h-2 bg-stoneBg rounded-full overflow-hidden">
+                                    <div id="drv-team-bar" class="h-full bg-emerald-600 rounded-full transition-all duration-500" style="width: 0%"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Evaluation Trajectory -->
+                    <div class="surface-card p-6 sm:p-7">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h3 class="text-xs font-mono uppercase tracking-wider text-carbon-500 font-semibold">Evaluation Trajectory</h3>
+                                <p class="text-xs text-carbon-400 mt-0.5">Session risk movement across runs</p>
+                            </div>
+                            <span id="trajectory-count" class="text-xs font-mono font-semibold text-carbon-700 tabular">0 runs</span>
+                        </div>
+                        <div class="h-40 relative">
+                            <canvas id="trajectoryChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Column (8 cols) -->
+                <div class="lg:col-span-8 space-y-8">
+
+                    <!-- Workflow Dependency Studio -->
+                    <div class="surface-card p-6 sm:p-7">
+                        <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+                            <div>
+                                <h3 class="font-display text-base font-bold text-carbon-950">Workflow Dependency Studio</h3>
+                                <p class="text-xs text-carbon-500 mt-1">Select any node or table row to inspect upstream and downstream links.</p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <div class="hidden sm:flex items-center gap-4 text-xs text-carbon-600 mr-2">
+                                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-carbon-900"></span>Core</span>
+                                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-signal-500"></span>Bottleneck</span>
+                                </div>
+                                <button type="button" onclick="toggleGraphLayout()" id="graph-layout-btn" class="spring-btn px-3 py-1.5 text-xs font-medium bg-stoneBg hover:bg-stoneSoft border border-carbon-900/10 rounded-xl text-carbon-800">Layout: Flow</button>
+                                <button type="button" onclick="zoomGraph(0.82)" class="spring-btn px-2.5 py-1.5 text-xs font-mono font-semibold bg-stoneBg hover:bg-stoneSoft border border-carbon-900/10 rounded-xl text-carbon-800" aria-label="Zoom out">-</button>
+                                <button type="button" onclick="zoomGraph(1.22)" class="spring-btn px-2.5 py-1.5 text-xs font-mono font-semibold bg-stoneBg hover:bg-stoneSoft border border-carbon-900/10 rounded-xl text-carbon-800" aria-label="Zoom in">+</button>
+                                <button type="button" onclick="fitGraph()" class="spring-btn px-3 py-1.5 text-xs font-medium bg-stoneBg hover:bg-stoneSoft border border-carbon-900/10 rounded-xl text-carbon-800">Fit</button>
+                                <button type="button" onclick="toggleGraphExpand()" id="graph-expand-btn" class="spring-btn px-3 py-1.5 text-xs font-medium bg-stoneBg hover:bg-stoneSoft border border-carbon-900/10 rounded-xl text-carbon-800">Expand</button>
+                            </div>
+                        </div>
+
+                        <div id="network-graph" class="w-full flex items-center justify-center text-xs text-carbon-400 font-mono">
+                            Run analysis to generate dependency graph
+                        </div>
+
+                        <!-- Selected Node Inspector -->
+                        <div id="node-inspector" class="hidden mt-4 p-4 rounded-xl bg-stoneBg border border-carbon-900/10 flex flex-wrap items-center justify-between gap-4 text-xs">
+                            <div class="flex items-center gap-3">
+                                <span id="insp-badge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full border"></span>
+                                <div>
+                                    <span id="insp-title" class="font-bold text-carbon-950"></span>
+                                    <span id="insp-chain" class="text-carbon-500 font-mono ml-2"></span>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-5 text-xs font-mono text-carbon-600">
+                                <span>Upstream: <strong id="insp-up" class="text-carbon-950">None</strong></span>
+                                <span>Downstream: <strong id="insp-down" class="text-carbon-950">None</strong></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Detailed Task & Execution Breakdown -->
+                    <div class="surface-card p-6 sm:p-7">
+                        <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+                            <h3 class="font-display text-base font-bold text-carbon-950">Detailed Task &amp; Execution Breakdown</h3>
+                            <div class="flex items-center gap-1 bg-stoneBg p-1 rounded-full border border-carbon-900/8">
+                                <button type="button" id="filter-tasks-all" onclick="setTaskFilter('all')" class="px-3.5 py-1 text-xs font-semibold rounded-full bg-carbon-900 text-white shadow-2xs transition-colors">All</button>
+                                <button type="button" id="filter-tasks-bottlenecks" onclick="setTaskFilter('bottleneck')" class="px-3.5 py-1 text-xs font-medium rounded-full text-carbon-600 hover:text-carbon-900 transition-colors">Bottlenecks</button>
+                            </div>
+                        </div>
+
+                        <div class="mb-5 pb-5 border-b border-carbon-900/8 flex flex-wrap items-center gap-2.5">
+                            <span class="text-[11px] font-mono uppercase tracking-wider text-carbon-500 mr-1">External APIs:</span>
+                            <div id="api-badge-list" class="flex flex-wrap gap-2">
+                                <span class="text-xs font-mono bg-stoneBg text-carbon-500 px-3 py-1 rounded-lg border border-carbon-900/8">None</span>
+                            </div>
+                        </div>
+
+                        <div class="overflow-x-auto rounded-2xl border border-carbon-900/10">
+                            <table class="w-full text-left text-xs">
+                                <thead class="bg-stoneBg text-[11px] font-mono uppercase tracking-wider text-carbon-500 border-b border-carbon-900/10">
+                                    <tr>
+                                        <th class="px-5 py-3.5 font-medium">Module</th>
+                                        <th class="px-5 py-3.5 font-medium">Classification</th>
+                                        <th class="px-5 py-3.5 font-medium">Chain Order</th>
+                                        <th class="px-5 py-3.5 font-medium text-right">Est. Risk Share</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="task-table-body" class="divide-y divide-carbon-900/6">
+                                    <tr><td colspan="4" class="px-5 py-8 text-center text-carbon-400 font-mono">Run analysis to populate task breakdown</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Recommended Mitigations (High-Contrast Obsidian Card) -->
+                    <div id="mitigation-panel" class="carbon-card p-6 sm:p-7 hidden">
+                        <div class="flex items-center justify-between mb-5">
+                            <div class="flex items-center gap-3">
+                                <span class="w-2.5 h-2.5 rounded-full bg-signal-500"></span>
+                                <h3 class="font-display text-base font-bold text-white">Recommended Mitigations</h3>
+                            </div>
+                            <button type="button" onclick="copyMitigations()" id="copy-mitigations-btn" class="spring-btn px-3.5 py-1.5 text-xs font-semibold bg-white hover:bg-stoneSoft text-carbon-950 rounded-xl">Copy Checklist</button>
+                        </div>
+                        <div id="mitigation-content" class="space-y-3"></div>
+                    </div>
+
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: REPOSITORY AUDIT -->
+        <section id="tab-repo" class="tab-panel space-y-8">
+            <div class="surface-card p-6 sm:p-8 space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h3 class="font-display text-lg font-bold text-carbon-950">Repository Telemetry Scanner</h3>
+                        <p class="text-xs text-carbon-500 mt-1">Queries <span class="font-mono text-carbon-800">POST /analyze-repo</span> for simulated repository health metrics.</p>
+                    </div>
+                    <span class="text-xs font-mono px-3 py-1 rounded-full bg-stoneBg border border-carbon-900/8 text-carbon-600">Simulated Endpoint</span>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-3.5">
+                    <div class="relative flex-1">
+                        <svg class="w-4 h-4 text-carbon-400 absolute left-4 top-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                        <input type="text" id="repo-url" onkeydown="if(event.key==='Enter') analyzeRepo()" value="https://github.com/ayan37365/project-risk-engine" class="w-full bg-stoneBg/75 border border-carbon-900/12 focus:border-carbon-900 focus:bg-white rounded-xl py-3 pl-11 pr-4 text-xs font-mono text-carbon-900 placeholder-carbon-400 outline-none transition-all" placeholder="https://github.com/owner/repository">
+                    </div>
+                    <button onclick="analyzeRepo()" class="spring-btn px-6 py-3 bg-carbon-900 hover:bg-signal-500 text-white rounded-xl text-xs font-semibold shadow-md flex justify-center items-center gap-2 shrink-0">
+                        <span id="repo-btn-text">Scan Repository</span>
+                        <svg id="repo-spinner" class="w-3.5 h-3.5 animate-spin hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+                    </button>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2 pt-1">
+                    <span class="text-xs text-carbon-500">Samples:</span>
+                    <button type="button" onclick="scanSampleRepo('https://github.com/ayan37365/project-risk-engine')" class="spring-btn text-xs font-mono px-3 py-1 rounded-full bg-stoneBg hover:bg-carbon-900 hover:text-white border border-carbon-900/8 text-carbon-700">ayan37365/project-risk-engine</button>
+                    <button type="button" onclick="scanSampleRepo('https://github.com/fastapi/fastapi')" class="spring-btn text-xs font-mono px-3 py-1 rounded-full bg-stoneBg hover:bg-carbon-900 hover:text-white border border-carbon-900/8 text-carbon-700">fastapi/fastapi</button>
+                    <button type="button" onclick="scanSampleRepo('https://github.com/pytorch/pytorch')" class="spring-btn text-xs font-mono px-3 py-1 rounded-full bg-stoneBg hover:bg-carbon-900 hover:text-white border border-carbon-900/8 text-carbon-700">pytorch/pytorch</button>
+                </div>
+            </div>
+
+            <div id="repo-empty-state" class="surface-card p-12 text-center">
+                <p class="text-xs font-mono text-carbon-500">Enter a repository URL or select a sample above to inspect metrics.</p>
+            </div>
+
+            <div id="repo-results" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-8">
+                <div class="lg:col-span-8 space-y-8">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
+                        <div class="carbon-card p-6">
+                            <p class="text-[11px] font-mono uppercase tracking-wider text-white/60">Contributors</p>
+                            <p id="repo-contributors" class="font-display text-3xl font-bold text-white mt-2 tabular">--</p>
+                        </div>
+                        <div class="surface-card surface-bounce p-6">
+                            <p class="text-[11px] font-mono uppercase tracking-wider text-carbon-500">Open Issues</p>
+                            <p id="repo-issues" class="font-display text-3xl font-bold text-carbon-950 mt-2 tabular">--</p>
+                        </div>
+                        <div class="surface-card surface-bounce p-6">
+                            <p class="text-[11px] font-mono uppercase tracking-wider text-carbon-500">Dependencies</p>
+                            <p id="repo-deps" class="font-display text-3xl font-bold text-carbon-950 mt-2 tabular">--</p>
+                        </div>
+                    </div>
+
+                    <div class="surface-card p-6 sm:p-7">
+                        <h3 class="text-xs font-mono uppercase tracking-wider text-carbon-500 font-semibold mb-6">Complexity Distribution</h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
+                            <div class="inset-stone p-5 flex flex-col items-center">
+                                <div class="relative w-24 h-24 flex items-center justify-center">
+                                    <svg class="w-full h-full -rotate-90" viewBox="0 0 80 80">
+                                        <circle cx="40" cy="40" r="34" fill="none" stroke="#E4E0D6" stroke-width="6"></circle>
+                                        <circle id="repo-churn-ring" cx="40" cy="40" r="34" fill="none" stroke="#14161A" stroke-width="6" stroke-linecap="round" stroke-dasharray="213.63" stroke-dashoffset="213.63" class="transition-all duration-700"></circle>
+                                    </svg>
+                                    <span id="repo-churn-val" class="absolute text-xs font-mono font-bold text-carbon-950 tabular">--</span>
+                                </div>
+                                <span class="text-xs font-semibold text-carbon-700 mt-3">Code Churn</span>
+                            </div>
+
+                            <div class="inset-stone p-5 flex flex-col items-center">
+                                <div class="relative w-24 h-24 flex items-center justify-center">
+                                    <svg class="w-full h-full -rotate-90" viewBox="0 0 80 80">
+                                        <circle cx="40" cy="40" r="34" fill="none" stroke="#E4E0D6" stroke-width="6"></circle>
+                                        <circle id="repo-test-ring" cx="40" cy="40" r="34" fill="none" stroke="#059669" stroke-width="6" stroke-linecap="round" stroke-dasharray="213.63" stroke-dashoffset="213.63" class="transition-all duration-700"></circle>
+                                    </svg>
+                                    <span id="repo-test-val" class="absolute text-xs font-mono font-bold text-emerald-700 tabular">--</span>
+                                </div>
+                                <span class="text-xs font-semibold text-carbon-700 mt-3">Test Coverage</span>
+                            </div>
+
+                            <div class="inset-stone p-5 flex flex-col items-center">
+                                <div class="relative w-24 h-24 flex items-center justify-center">
+                                    <svg class="w-full h-full -rotate-90" viewBox="0 0 80 80">
+                                        <circle cx="40" cy="40" r="34" fill="none" stroke="#E4E0D6" stroke-width="6"></circle>
+                                        <circle id="repo-legacy-ring" cx="40" cy="40" r="34" fill="none" stroke="#D97706" stroke-width="6" stroke-linecap="round" stroke-dasharray="213.63" stroke-dashoffset="213.63" class="transition-all duration-700"></circle>
+                                    </svg>
+                                    <span id="repo-legacy-val" class="absolute text-xs font-mono font-bold text-amber-700 tabular">--</span>
+                                </div>
+                                <span class="text-xs font-semibold text-carbon-700 mt-3">Legacy Code</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-4 surface-card surface-bounce p-6 sm:p-7 flex flex-col items-center justify-center">
+                    <div class="w-full mb-4">
+                        <h3 class="text-xs font-mono uppercase tracking-wider text-carbon-500 font-semibold">Repo Risk Score</h3>
+                        <p id="repo-target-label" class="text-xs font-mono text-carbon-800 mt-1 truncate">--</p>
+                    </div>
+                    <div class="relative w-44 h-44 flex items-center justify-center my-4">
+                        <svg class="w-full h-full transform -rotate-90" viewBox="0 0 120 120">
+                            <circle cx="60" cy="60" r="54" fill="none" stroke="rgba(20, 22, 26, 0.12)" stroke-width="1.5" stroke-dasharray="3 5"></circle>
+                            <circle cx="60" cy="60" r="46" fill="none" stroke="#ECE8DF" stroke-width="9"></circle>
+                            <circle id="repo-risk-circle" cx="60" cy="60" r="46" fill="none" stroke="#E84125" stroke-width="9" stroke-linecap="round" stroke-dasharray="289.03" stroke-dashoffset="289.03" class="transition-all duration-700 ease-out"></circle>
+                        </svg>
+                        <div class="absolute flex flex-col items-center">
+                            <span id="repo-risk-text" class="font-display text-3xl font-bold text-carbon-950 tabular">--%</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Session Scan History -->
+            <div id="repo-history-panel" class="surface-card p-6 sm:p-7 hidden">
+                <h3 class="text-xs font-mono uppercase tracking-wider text-carbon-500 font-semibold mb-4">Recent Session Scans</h3>
+                <div class="overflow-x-auto rounded-2xl border border-carbon-900/10">
+                    <table class="w-full text-left text-xs">
+                        <thead class="bg-stoneBg text-[11px] font-mono uppercase text-carbon-500 border-b border-carbon-900/10">
+                            <tr>
+                                <th class="px-5 py-3.5 font-medium">Repository</th>
+                                <th class="px-5 py-3.5 font-medium">Contributors</th>
+                                <th class="px-5 py-3.5 font-medium">Issues</th>
+                                <th class="px-5 py-3.5 font-medium">Coverage</th>
+                                <th class="px-5 py-3.5 font-medium text-right">Risk Score</th>
+                            </tr>
+                        </thead>
+                        <tbody id="repo-history-body" class="divide-y divide-carbon-900/6"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: PARAMETER SIMULATOR -->
+        <section id="tab-manual" class="tab-panel">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+                <!-- Sliders (5 cols) -->
+                <div class="lg:col-span-5 surface-card p-6 sm:p-7 space-y-6">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h3 class="font-display text-base font-bold text-carbon-950">Feature Vector Controls</h3>
+                            <p class="text-xs text-carbon-500 mt-1">Live inference via <span class="font-mono text-carbon-800">POST /predict-risk</span></p>
+                        </div>
+                        <button type="button" onclick="applyManualPreset('balanced')" class="spring-btn text-xs font-semibold px-3 py-1.5 rounded-xl bg-stoneBg hover:bg-stoneSoft border border-carbon-900/10 text-carbon-800">Reset</button>
+                    </div>
+
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" onclick="applyManualPreset('crunch')" class="spring-btn text-xs font-medium px-3 py-1.5 rounded-full bg-stoneBg hover:bg-carbon-900 hover:text-white border border-carbon-900/8 text-carbon-700">Crunch Deadline</button>
+                        <button type="button" onclick="applyManualPreset('balanced')" class="spring-btn text-xs font-medium px-3 py-1.5 rounded-full bg-stoneBg hover:bg-carbon-900 hover:text-white border border-carbon-900/8 text-carbon-700">Balanced Baseline</button>
+                        <button type="button" onclick="applyManualPreset('optimal')" class="spring-btn text-xs font-medium px-3 py-1.5 rounded-full bg-stoneBg hover:bg-carbon-900 hover:text-white border border-carbon-900/8 text-carbon-700">Well-Staffed</button>
+                    </div>
+
+                    <div class="space-y-5 pt-2">
+                        <div>
+                            <div class="flex justify-between text-xs mb-2"><label for="m-team" class="text-carbon-600 font-medium">Team Size</label><span id="m-team-val" class="font-mono font-bold text-carbon-950 tabular">4</span></div>
+                            <input type="range" id="m-team" min="1" max="20" value="4" class="kinetic-slider" oninput="updateManual()">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs mb-2"><label for="m-exp" class="text-carbon-600 font-medium">Developer Experience Index (1-10)</label><span id="m-exp-val" class="font-mono font-bold text-carbon-950 tabular">5.0</span></div>
+                            <input type="range" id="m-exp" min="1" max="10" step="0.5" value="5.0" class="kinetic-slider" oninput="updateManual()">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs mb-2"><label for="m-dead" class="text-carbon-600 font-medium">Deadline (Days)</label><span id="m-dead-val" class="font-mono font-bold text-carbon-950 tabular">30</span></div>
+                            <input type="range" id="m-dead" min="5" max="180" value="30" class="kinetic-slider" oninput="updateManual()">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs mb-2"><label for="m-feat" class="text-carbon-600 font-medium">Feature Count</label><span id="m-feat-val" class="font-mono font-bold text-carbon-950 tabular">15</span></div>
+                            <input type="range" id="m-feat" min="5" max="50" value="15" class="kinetic-slider" oninput="updateManual()">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs mb-2"><label for="m-api" class="text-carbon-600 font-medium">External API Dependencies</label><span id="m-api-val" class="font-mono font-bold text-carbon-950 tabular">3</span></div>
+                            <input type="range" id="m-api" min="1" max="15" value="3" class="kinetic-slider" oninput="updateManual()">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs mb-2"><label for="m-stack" class="text-carbon-600 font-medium">Tech Stack Match (0-1)</label><span id="m-stack-val" class="font-mono font-bold text-carbon-950 tabular">0.8</span></div>
+                            <input type="range" id="m-stack" min="0" max="1" step="0.1" value="0.8" class="kinetic-slider" oninput="updateManual()">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Results, Radar & Variance (7 cols) -->
+                <div class="lg:col-span-7 space-y-8">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
+                        <div class="carbon-card p-6">
+                            <p class="text-[11px] font-mono uppercase tracking-wider text-white/60">Predicted Risk</p>
+                            <p class="font-display text-3xl font-bold mt-2 tabular"><span id="m-risk-val" class="text-white">--</span><span class="text-base text-white/50 ml-0.5">%</span></p>
+                        </div>
+                        <div class="surface-card surface-bounce p-6">
+                            <p class="text-[11px] font-mono uppercase tracking-wider text-carbon-500">Feasibility Class</p>
+                            <div class="mt-2.5">
+                                <span id="m-badge" class="inline-block px-3 py-1 rounded-full text-xs font-semibold border bg-stoneBg text-carbon-600 border-carbon-900/10">Awaiting Input</span>
+                            </div>
+                        </div>
+                        <div class="surface-card surface-bounce p-6">
+                            <p class="text-[11px] font-mono uppercase tracking-wider text-carbon-500">Complexity Score</p>
+                            <p id="m-complexity-val" class="font-display text-3xl font-bold text-carbon-950 mt-2 tabular">--</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+                        <div class="xl:col-span-7 surface-card p-6 sm:p-7">
+                            <div class="flex items-center justify-between mb-4">
+                                <h3 class="font-display text-base font-bold text-carbon-950">Constraint Profile</h3>
+                                <span class="text-xs font-mono text-carbon-400">vs. Optimal</span>
+                            </div>
+                            <div class="h-64 relative">
+                                <canvas id="radarChart"></canvas>
+                            </div>
+                        </div>
+
+                        <div class="xl:col-span-5 surface-card p-6 sm:p-7">
+                            <h3 class="font-display text-base font-bold text-carbon-950 mb-4">Baseline Variance</h3>
+                            <div id="baseline-variance-list" class="space-y-3.5 text-xs"></div>
+                        </div>
+                    </div>
+
+                    <div id="m-mitigation-panel" class="carbon-card p-6 sm:p-7 hidden">
+                        <div class="flex items-center gap-2.5 mb-4">
+                            <span class="w-2.5 h-2.5 rounded-full bg-signal-500"></span>
+                            <h3 class="font-display text-base font-bold text-white">High-Risk Mitigation Advisory</h3>
+                        </div>
+                        <div id="m-mitigation-content" class="space-y-3"></div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
     </main>
 
     <script>
-        // --- Globals & Modals ---
+        // --- State & Telemetry ---
         let globalRagThreshold = 60.0;
+        let currentLiveRisk = 85.0;
         let apiCallCount = 0;
         let totalLatency = 0;
-        
+        let notifFilter = 'all';
+        const notificationHistory = [];
+        const repoScanHistory = [];
+        const trajectoryData = [];
+
+        let lastPlanData = null;
+        let previousRisk = null;
+        let taskFilter = 'all';
+        let graphHierarchical = true;
+        let graphExpanded = false;
+        let network = null;
+        let trajectoryChart = null;
+
+        const RING_CIRC = 2 * Math.PI * 46; // r=46 -> 289.03
+        const MINI_CIRC = 2 * Math.PI * 34; // r=34 -> 213.63
+
+        // --- Interactive Elastic Bouncing Physics Engine (Hero Canvas) ---
+        let physicsBalls = [];
+        function initPhysicsArena() {
+            const canvas = document.getElementById('physics-canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            let width = 0, height = 0, dpr = window.devicePixelRatio || 1;
+            const mouse = { x: -9999, y: -9999, down: false, dragged: null };
+
+            const labels = [
+                { text: 'Deadline', color: '#E84125', textCol: '#FFFFFF', r: 38 },
+                { text: 'Scope', color: '#FFFFFF', textCol: '#14161A', r: 34 },
+                { text: 'APIs', color: '#262932', textCol: '#FAF9F6', r: 30 },
+                { text: 'Team', color: '#10B981', textCol: '#FFFFFF', r: 33 },
+                { text: 'Stack', color: '#F59E0B', textCol: '#14161A', r: 31 },
+                { text: 'DAG', color: '#FFFFFF', textCol: '#14161A', r: 29 },
+                { text: 'Risk', color: '#E84125', textCol: '#FFFFFF', r: 36 }
+            ];
+
+            function resize() {
+                const rect = canvas.parentElement.getBoundingClientRect();
+                width = rect.width;
+                height = rect.height;
+                canvas.width = width * dpr;
+                canvas.height = height * dpr;
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+            resize();
+            window.addEventListener('resize', resize);
+
+            physicsBalls = labels.map((item, idx) => ({
+                ...item,
+                x: 70 + ((idx * 95) % Math.max(120, width - 140)),
+                y: 65 + (idx * 22),
+                vx: (Math.random() - 0.5) * 4.2,
+                vy: 1.4 + (idx % 3) * 0.8
+            }));
+
+            canvas.addEventListener('mousemove', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                mouse.x = e.clientX - rect.left;
+                mouse.y = e.clientY - rect.top;
+                if (mouse.dragged) {
+                    mouse.dragged.vx = (mouse.x - mouse.dragged.x) * 0.35;
+                    mouse.dragged.vy = (mouse.y - mouse.dragged.y) * 0.35;
+                    mouse.dragged.x = mouse.x;
+                    mouse.dragged.y = mouse.y;
+                }
+            });
+            canvas.addEventListener('mousedown', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const mx = e.clientX - rect.left;
+                const my = e.clientY - rect.top;
+                mouse.down = true;
+                for (const b of physicsBalls) {
+                    const dx = mx - b.x, dy = my - b.y;
+                    if (Math.hypot(dx, dy) <= b.r) {
+                        mouse.dragged = b;
+                        break;
+                    }
+                }
+            });
+            window.addEventListener('mouseup', () => {
+                mouse.down = false;
+                mouse.dragged = null;
+            });
+            canvas.addEventListener('mouseleave', () => {
+                mouse.x = -9999;
+                mouse.y = -9999;
+            });
+
+            function step() {
+                ctx.clearRect(0, 0, width, height);
+
+                // Subtle grid inside arena
+                ctx.strokeStyle = 'rgba(255,255,255,0.045)';
+                ctx.lineWidth = 1;
+                for (let x = 0; x < width; x += 36) {
+                    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke();
+                }
+                for (let y = 0; y < height; y += 36) {
+                    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke();
+                }
+
+                // Energy scales slightly with live risk
+                const energyBoost = 0.996;
+                const gravity = 0.045;
+
+                // Connect nearby balls with subtle dependency lines
+                for (let i = 0; i < physicsBalls.length; i++) {
+                    for (let j = i + 1; j < physicsBalls.length; j++) {
+                        const a = physicsBalls[i], b = physicsBalls[j];
+                        const dist = Math.hypot(b.x - a.x, b.y - a.y);
+                        if (dist < 155) {
+                            ctx.strokeStyle = `rgba(255,255,255,${(1 - dist / 155) * 0.22})`;
+                            ctx.lineWidth = 1.2;
+                            ctx.beginPath();
+                            ctx.moveTo(a.x, a.y);
+                            ctx.lineTo(b.x, b.y);
+                            ctx.stroke();
+                        }
+                    }
+                }
+
+                for (let i = 0; i < physicsBalls.length; i++) {
+                    const b = physicsBalls[i];
+                    if (b !== mouse.dragged) {
+                        b.vy += gravity;
+                        // Cursor repulsion spring
+                        const dx = b.x - mouse.x;
+                        const dy = b.y - mouse.y;
+                        const dist = Math.hypot(dx, dy);
+                        if (dist < 110 && dist > 1) {
+                            const force = (110 - dist) * 0.04;
+                            b.vx += (dx / dist) * force;
+                            b.vy += (dy / dist) * force;
+                        }
+
+                        b.x += b.vx;
+                        b.y += b.vy;
+                        b.vx *= energyBoost;
+                        b.vy *= energyBoost;
+
+                        // Elastic bounce off walls
+                        if (b.x - b.r < 8) { b.x = 8 + b.r; b.vx = Math.abs(b.vx) * 0.92; }
+                        if (b.x + b.r > width - 8) { b.x = width - 8 - b.r; b.vx = -Math.abs(b.vx) * 0.92; }
+                        if (b.y - b.r < 8) { b.y = 8 + b.r; b.vy = Math.abs(b.vy) * 0.92; }
+                        if (b.y + b.r > height - 8) {
+                            b.y = height - 8 - b.r;
+                            const minBounce = 1.8 + (currentLiveRisk / 100) * 2.2;
+                            b.vy = -Math.max(minBounce, Math.abs(b.vy) * 0.88);
+                        }
+                    }
+                }
+
+                // Elastic ball-to-ball collisions
+                for (let i = 0; i < physicsBalls.length; i++) {
+                    for (let j = i + 1; j < physicsBalls.length; j++) {
+                        const a = physicsBalls[i], b = physicsBalls[j];
+                        const dx = b.x - a.x, dy = b.y - a.y;
+                        const dist = Math.hypot(dx, dy);
+                        const minDist = a.r + b.r + 4;
+                        if (dist < minDist && dist > 0.01) {
+                            const nx = dx / dist, ny = dy / dist;
+                            const overlap = (minDist - dist) * 0.5;
+                            a.x -= nx * overlap; a.y -= ny * overlap;
+                            b.x += nx * overlap; b.y += ny * overlap;
+                            const dvx = a.vx - b.vx, dvy = a.vy - b.vy;
+                            const impact = dvx * nx + dvy * ny;
+                            if (impact > 0) {
+                                a.vx -= impact * nx * 0.94;
+                                a.vy -= impact * ny * 0.94;
+                                b.vx += impact * nx * 0.94;
+                                b.vy += impact * ny * 0.94;
+                            }
+                        }
+                    }
+                }
+
+                // Draw spheres
+                for (const b of physicsBalls) {
+                    ctx.save();
+                    ctx.beginPath();
+                    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+                    ctx.fillStyle = b.color;
+                    ctx.shadowColor = 'rgba(0,0,0,0.35)';
+                    ctx.shadowBlur = 14;
+                    ctx.shadowOffsetY = 6;
+                    ctx.fill();
+
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+                    ctx.stroke();
+
+                    ctx.fillStyle = b.textCol;
+                    ctx.font = '600 12px "JetBrains Mono", monospace';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.shadowColor = 'transparent';
+                    ctx.fillText(b.text, b.x, b.y);
+                    ctx.restore();
+                }
+
+                requestAnimationFrame(step);
+            }
+            requestAnimationFrame(step);
+        }
+
+        function triggerPhysicsBurst() {
+            physicsBalls.forEach(b => {
+                b.vx += (Math.random() - 0.5) * 14;
+                b.vy -= 5 + Math.random() * 7;
+            });
+            showToast('Kinetic impulse applied');
+        }
+
+        function scrollToWorkspace() {
+            document.getElementById('workspace-anchor').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // --- Slider Track Fill Sync ---
+        function syncSliderFill(el) {
+            const min = parseFloat(el.min) || 0;
+            const max = parseFloat(el.max) || 100;
+            const val = parseFloat(el.value) || 0;
+            const pct = ((val - min) / (max - min)) * 100;
+            el.style.setProperty('--pct', `${pct}%`);
+        }
+        function initAllSliderFills() {
+            document.querySelectorAll('input[type="range"].kinetic-slider').forEach(syncSliderFill);
+        }
+
+        // --- Toast Notifications ---
+        function showToast(message) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'toast-item pointer-events-auto px-4 py-2.5 rounded-full bg-carbon-900 text-white text-xs font-semibold shadow-xl flex items-center gap-2.5';
+            toast.innerHTML = `<span class="w-2 h-2 rounded-full bg-signal-500"></span><span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.2s ease';
+                setTimeout(() => toast.remove(), 220);
+            }, 2200);
+        }
+
+        // --- Modals & Command Palette ---
+        function openModal(id) {
+            document.getElementById(id).classList.remove('hidden');
+        }
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+        function openDrawer() {
+            document.getElementById('notifications-drawer').classList.remove('hidden');
+            document.getElementById('notif-unread-dot').classList.add('hidden');
+        }
+        function openCommandPalette() {
+            openModal('command-modal');
+            const input = document.getElementById('command-search');
+            input.value = '';
+            renderCommands();
+            setTimeout(() => input.focus(), 40);
+        }
+
+        const COMMANDS = [
+            { label: 'Switch to Plan Analyzer', hint: 'Workspace', run: () => switchTab('tab-plan', true) },
+            { label: 'Switch to Repository Audit', hint: 'Workspace', run: () => switchTab('tab-repo', true) },
+            { label: 'Switch to Parameter Simulator', hint: 'Workspace', run: () => switchTab('tab-manual', true) },
+            { label: 'Load Preset: High-Risk Fintech', hint: 'Plan', run: () => { switchTab('tab-plan', true); applyPlanPreset('crypto'); } },
+            { label: 'Load Preset: E-Commerce MVP', hint: 'Plan', run: () => { switchTab('tab-plan', true); applyPlanPreset('ecommerce'); } },
+            { label: 'Load Preset: Static Site', hint: 'Plan', run: () => { switchTab('tab-plan', true); applyPlanPreset('portfolio'); } },
+            { label: 'Bounce Landing Physics Nodes', hint: 'Motion', run: () => { window.scrollTo({top:0,behavior:'smooth'}); triggerPhysicsBurst(); } },
+            { label: 'Toggle Workflow Graph Layout', hint: 'Graph', run: () => { switchTab('tab-plan', true); toggleGraphLayout(); } },
+            { label: 'Open Engine Configuration', hint: 'Settings', run: () => openModal('settings-modal') },
+            { label: 'Open Activity & Risk Alerts', hint: 'Logs', run: () => openDrawer() },
+            { label: 'Open Developer Profile & Telemetry', hint: 'Session', run: () => openModal('profile-modal') }
+        ];
+        function renderCommands() {
+            const q = document.getElementById('command-search').value.toLowerCase();
+            const filtered = COMMANDS.filter(c => c.label.toLowerCase().includes(q) || c.hint.toLowerCase().includes(q));
+            const list = document.getElementById('command-list');
+            if (filtered.length === 0) {
+                list.innerHTML = `<div class="p-4 text-center text-xs font-mono text-carbon-400">No matching commands</div>`;
+                return;
+            }
+            list.innerHTML = filtered.map((c, idx) => `
+                <button type="button" onclick="execCommand(${COMMANDS.indexOf(c)})" class="w-full px-3.5 py-2.5 rounded-xl flex items-center justify-between text-left text-xs ${idx === 0 ? 'bg-carbon-900 text-white font-semibold' : 'text-carbon-700 hover:bg-stoneBg'} transition-colors">
+                    <span>${c.label}</span>
+                    <span class="text-[10px] font-mono ${idx === 0 ? 'text-white/70' : 'text-carbon-400'}">${c.hint}</span>
+                </button>
+            `).join('');
+        }
+        function execCommand(idx) {
+            closeModal('command-modal');
+            COMMANDS[idx].run();
+        }
+        function handleCommandKey(e) {
+            if (e.key === 'Enter') {
+                const q = document.getElementById('command-search').value.toLowerCase();
+                const first = COMMANDS.find(c => c.label.toLowerCase().includes(q) || c.hint.toLowerCase().includes(q));
+                if (first) {
+                    closeModal('command-modal');
+                    first.run();
+                }
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                ['profile-modal', 'settings-modal', 'notifications-drawer', 'command-modal'].forEach(closeModal);
+            }
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+                e.preventDefault();
+                openCommandPalette();
+            }
+            if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                if (document.getElementById('tab-plan').classList.contains('active')) {
+                    analyzePlan();
+                }
+            }
+        });
+
+        // --- Animated Number Tween ---
+        function animateNumber(el, target, decimals = 1, suffix = '') {
+            const startText = el.innerText.replace(/[^0-9.-]/g, '');
+            const startVal = parseFloat(startText);
+            const from = Number.isFinite(startVal) ? startVal : 0;
+            const duration = 450;
+            const startTime = performance.now();
+
+            function step(now) {
+                const progress = Math.min(1, (now - startTime) / duration);
+                const eased = 1 - Math.pow(1 - progress, 3);
+                const val = from + (target - from) * eased;
+                el.innerText = val.toFixed(decimals) + suffix;
+                if (progress < 1) requestAnimationFrame(step);
+            }
+            requestAnimationFrame(step);
+        }
+
+        // --- Telemetry Fetch Wrapper ---
         async function fetchWithTelemetry(url, options) {
             const start = performance.now();
             apiCallCount++;
@@ -418,282 +1351,728 @@
                 const response = await fetch(url, options);
                 const latency = performance.now() - start;
                 totalLatency += latency;
-                document.getElementById('telemetry-latency').innerText = (totalLatency / apiCallCount).toFixed(0) + ' ms';
-                return response;
-            } catch(e) {
+                document.getElementById('telemetry-latency').innerText = Math.round(totalLatency / apiCallCount) + ' ms';
+                return { response, latency: Math.round(latency) };
+            } catch (err) {
                 const latency = performance.now() - start;
                 totalLatency += latency;
-                document.getElementById('telemetry-latency').innerText = (totalLatency / apiCallCount).toFixed(0) + ' ms';
-                throw e;
+                document.getElementById('telemetry-latency').innerText = Math.round(totalLatency / apiCallCount) + ' ms';
+                throw err;
             }
         }
-        
+
+        // --- Health Check ---
+        async function checkHealth() {
+            const dot = document.getElementById('health-dot');
+            const label = document.getElementById('health-label');
+            const ping = document.getElementById('health-ping');
+            try {
+                const start = performance.now();
+                const res = await fetch('/health');
+                const ms = Math.round(performance.now() - start);
+                if (res.ok) {
+                    dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+                    label.innerText = 'API Online';
+                    ping.innerText = `${ms}ms`;
+                } else {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+            } catch {
+                dot.className = 'w-2 h-2 rounded-full bg-red-500';
+                label.innerText = 'API Offline';
+                ping.innerText = '--';
+            }
+        }
+
+        // --- Settings ---
+        function setThresholdPreset(val) {
+            const slider = document.getElementById('rag-threshold-slider');
+            slider.value = val;
+            syncSliderFill(slider);
+            document.getElementById('rag-threshold-val').innerText = val;
+        }
         function saveSettings() {
             globalRagThreshold = parseFloat(document.getElementById('rag-threshold-slider').value);
-            document.getElementById('settings-modal').classList.add('hidden');
-            analyzePlan(); // Re-trigger with new settings
+            document.getElementById('header-threshold-badge').innerText = `${globalRagThreshold}%`;
+            document.getElementById('profile-threshold-val').innerText = `${globalRagThreshold}%`;
+            document.getElementById('plan-threshold-status').innerText = `Threshold ${globalRagThreshold}%`;
+            closeModal('settings-modal');
+            showToast(`Threshold updated to ${globalRagThreshold}%`);
+            logNotification('Configuration Updated', `Mitigation trigger threshold set to ${globalRagThreshold}%.`, 'info');
+            analyzePlan();
         }
-        
-        function logNotification(title, message, type='info') {
+
+        // --- Notifications ---
+        function logNotification(title, message, type = 'info') {
+            notificationHistory.unshift({
+                title,
+                message,
+                type,
+                time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+            });
+            if (notificationHistory.length > 40) notificationHistory.pop();
+            if (document.getElementById('notifications-drawer').classList.contains('hidden')) {
+                document.getElementById('notif-unread-dot').classList.remove('hidden');
+            }
+            renderNotifications();
+        }
+        function setNotifFilter(filter) {
+            notifFilter = filter;
+            document.getElementById('notif-filter-all').className = filter === 'all'
+                ? 'text-[11px] font-semibold px-3 py-1 rounded-full bg-carbon-900 text-white'
+                : 'text-[11px] font-medium px-3 py-1 rounded-full text-carbon-500 hover:text-carbon-900';
+            document.getElementById('notif-filter-alerts').className = filter === 'alert'
+                ? 'text-[11px] font-semibold px-3 py-1 rounded-full bg-carbon-900 text-white'
+                : 'text-[11px] font-medium px-3 py-1 rounded-full text-carbon-500 hover:text-carbon-900';
+            renderNotifications();
+        }
+        function clearNotifications() {
+            notificationHistory.length = 0;
+            renderNotifications();
+        }
+        function renderNotifications() {
             const list = document.getElementById('notifications-list');
-            const colorClass = type === 'alert' ? 'text-amber-400' : (type === 'danger' ? 'text-red-400' : 'text-emerald-400');
-            const icon = type === 'alert' ? 'fa-triangle-exclamation' : (type === 'danger' ? 'fa-skull-crossbones' : 'fa-circle-check');
-            
-            const html = `
-            <div class="bg-slate-800/50 p-3 rounded-lg border border-slate-700 animate-[fadeIn_0.3s]">
-                <p class="text-xs ${colorClass} mb-1"><i class="fa-solid ${icon} mr-1"></i> ${title}</p>
-                <p class="text-sm text-slate-300">${message}</p>
-                <p class="text-xs text-slate-500 mt-1">${new Date().toLocaleTimeString()}</p>
-            </div>`;
-            list.insertAdjacentHTML('afterbegin', html);
+            const items = notifFilter === 'alert'
+                ? notificationHistory.filter(n => n.type === 'alert' || n.type === 'danger')
+                : notificationHistory;
+
+            if (items.length === 0) {
+                list.innerHTML = `<div class="py-10 text-center text-xs font-mono text-carbon-400">No events recorded</div>`;
+                return;
+            }
+
+            list.innerHTML = items.map(n => {
+                const dotColor = n.type === 'danger' ? 'bg-red-600' : (n.type === 'alert' ? 'bg-signal-500' : 'bg-emerald-600');
+                const titleColor = n.type === 'danger' ? 'text-red-700' : (n.type === 'alert' ? 'text-signal-600' : 'text-carbon-900');
+                return `
+                <div class="p-3.5 rounded-xl bg-white border border-carbon-900/10 shadow-2xs">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="flex items-center gap-2 text-xs font-semibold ${titleColor}">
+                            <span class="w-1.5 h-1.5 rounded-full ${dotColor}"></span>
+                            ${n.title}
+                        </span>
+                        <span class="text-[10px] font-mono text-carbon-400 tabular">${n.time}</span>
+                    </div>
+                    <p class="text-xs text-carbon-600 leading-relaxed">${n.message}</p>
+                </div>`;
+            }).join('');
         }
 
         // --- Navigation ---
         const tabs = ['tab-plan', 'tab-repo', 'tab-manual'];
-        const titles = {
-            'tab-plan': 'Plan & Workflow Analyzer',
-            'tab-repo': 'GitHub Repository Intelligence',
-            'tab-manual': 'Manual Parameter Predictor'
+        const pageMeta = {
+            'tab-plan': {
+                title: 'Plan & Workflow Analyzer',
+                subtitle: 'Real-time feasibility scoring, critical-path extraction, and dependency diagnostics.'
+            },
+            'tab-repo': {
+                title: 'GitHub Repository Audit',
+                subtitle: 'Inspect contributor activity, complexity distribution, and repository risk scores.'
+            },
+            'tab-manual': {
+                title: 'Parameter Simulator',
+                subtitle: 'Tune project constraint vectors and compare against the optimal delivery baseline.'
+            }
         };
 
-        function switchTab(tabId) {
+        function switchTab(tabId, shouldScroll = false) {
             tabs.forEach(t => {
                 document.getElementById(t).classList.remove('active');
-                const btn = document.getElementById(`btn-${t}`);
-                btn.classList.remove('bg-accent/10', 'text-accent');
-                btn.classList.add('text-slate-400');
+                document.getElementById(`btn-${t}`).className = 'spring-btn px-4 py-1.5 rounded-full text-xs font-medium text-carbon-500 hover:text-carbon-900';
+                document.getElementById(`mbtn-${t}`).className = 'px-3.5 py-1.5 rounded-full text-xs font-medium bg-white border border-carbon-900/10 text-carbon-700 shrink-0';
             });
             document.getElementById(tabId).classList.add('active');
-            const activeBtn = document.getElementById(`btn-${tabId}`);
-            activeBtn.classList.remove('text-slate-400');
-            activeBtn.classList.add('bg-accent/10', 'text-accent');
-            document.getElementById('page-title').innerText = titles[tabId];
-            
+            document.getElementById(`btn-${tabId}`).className = 'spring-btn px-4 py-1.5 rounded-full text-xs font-semibold bg-carbon-900 text-white shadow-sm';
+            document.getElementById(`mbtn-${tabId}`).className = 'px-3.5 py-1.5 rounded-full text-xs font-semibold bg-carbon-900 text-white shrink-0';
+
+            document.getElementById('page-title').innerText = pageMeta[tabId].title;
+            document.getElementById('page-subtitle').innerText = pageMeta[tabId].subtitle;
+
             if (tabId === 'tab-manual' && !window.radarChartInit) {
                 initRadarChart();
                 updateManual();
                 window.radarChartInit = true;
             }
+            if (shouldScroll) scrollToWorkspace();
         }
 
-        // --- Helper: Update Gauge ---
+        // --- Helpers: Gauge & Formatting ---
+        function getRiskColor(risk) {
+            if (risk < 35) return '#059669';
+            if (risk <= 65) return '#D97706';
+            return '#E84125';
+        }
+        function getFeasibilityBadgeClassDarkCard(level) {
+            if (level === 'Low') return 'whitespace-nowrap text-[11px] font-semibold px-2.5 py-0.5 rounded-full border bg-red-500/20 text-red-200 border-red-400/35';
+            if (level === 'Medium') return 'whitespace-nowrap text-[11px] font-semibold px-2.5 py-0.5 rounded-full border bg-amber-500/20 text-amber-200 border-amber-400/35';
+            return 'whitespace-nowrap text-[11px] font-semibold px-2.5 py-0.5 rounded-full border bg-emerald-500/20 text-emerald-200 border-emerald-400/35';
+        }
+        function getFeasibilityBadgeClassLightCard(level) {
+            if (level === 'Low') return 'inline-block px-3 py-1 rounded-full text-xs font-semibold border bg-red-50 text-red-700 border-red-200';
+            if (level === 'Medium') return 'inline-block px-3 py-1 rounded-full text-xs font-semibold border bg-amber-50 text-amber-700 border-amber-200';
+            return 'inline-block px-3 py-1 rounded-full text-xs font-semibold border bg-emerald-50 text-emerald-700 border-emerald-200';
+        }
         function updateGauge(circleId, textId, percentage, color) {
+            const clamped = Math.max(0, Math.min(100, percentage));
             const circle = document.getElementById(circleId);
             const text = document.getElementById(textId);
-            const offset = 283 - (283 * percentage) / 100;
+            const offset = RING_CIRC - (RING_CIRC * clamped) / 100;
             circle.style.strokeDashoffset = offset;
             circle.style.stroke = color;
-            text.innerText = percentage.toFixed(1) + '%';
+            animateNumber(text, clamped, 1, '%');
+        }
+        function updateMiniRing(ringId, valId, pctText) {
+            const val = parseFloat(pctText) || 0;
+            const offset = MINI_CIRC - (MINI_CIRC * Math.min(100, val)) / 100;
+            document.getElementById(ringId).style.strokeDashoffset = offset;
+            document.getElementById(valId).innerText = pctText;
+        }
+        function updatePlanCharCount() {
+            const len = document.getElementById('plan-text').value.length;
+            document.getElementById('plan-char-count').innerText = `${len} chars`;
         }
 
-        function getRiskColor(risk) {
-            if (risk < 35) return '#10b981'; // Emerald
-            if (risk <= 65) return '#fbbf24'; // Amber
-            return '#ef4444'; // Red
+        // --- Trajectory Chart ---
+        function initTrajectoryChart() {
+            const ctx = document.getElementById('trajectoryChart').getContext('2d');
+            trajectoryChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'Risk %',
+                        data: [],
+                        borderColor: '#14161A',
+                        backgroundColor: 'rgba(232, 65, 37, 0.10)',
+                        fill: true,
+                        tension: 0.38,
+                        pointRadius: 4,
+                        pointBackgroundColor: '#E84125',
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: '#646A78', font: { size: 10, family: 'JetBrains Mono' } }
+                        },
+                        y: {
+                            min: 0,
+                            max: 100,
+                            grid: { color: 'rgba(20, 22, 26, 0.06)' },
+                            ticks: { color: '#646A78', stepSize: 25, font: { size: 10, family: 'JetBrains Mono' } }
+                        }
+                    }
+                }
+            });
+        }
+        function pushTrajectoryPoint(riskPct) {
+            trajectoryData.push(Number(riskPct.toFixed(1)));
+            if (trajectoryData.length > 10) trajectoryData.shift();
+            document.getElementById('trajectory-count').innerText = `${trajectoryData.length} run${trajectoryData.length === 1 ? '' : 's'}`;
+            if (trajectoryChart) {
+                trajectoryChart.data.labels = trajectoryData.map((_, i) => `#${i + 1}`);
+                trajectoryChart.data.datasets[0].data = trajectoryData;
+                trajectoryChart.update();
+            }
+        }
+
+        // --- Tab 1 Presets ---
+        const PLAN_PRESETS = {
+            crypto: {
+                name: 'High-Risk Fintech',
+                text: 'Build a massive microservices crypto banking app with payment gateways, OAuth, custom blockchain bridges, real-time analytics, and AI fraud detection in 5 days with 2 junior developers.',
+                team: 2, exp: 2.0, deadline: 5, stack: 0.5
+            },
+            ecommerce: {
+                name: 'E-Commerce MVP',
+                text: 'Build a full-stack e-commerce platform with Auth, Stripe payment integration, order tracking dashboard, and PostgreSQL database in 21 days.',
+                team: 4, exp: 6.5, deadline: 21, stack: 0.8
+            },
+            portfolio: {
+                name: 'Static Site',
+                text: 'Build a clean static portfolio website with 2 pages and a contact form in 30 days with 4 developers.',
+                team: 4, exp: 8.0, deadline: 30, stack: 0.9
+            }
+        };
+        function applyPlanPreset(key) {
+            const p = PLAN_PRESETS[key];
+            if (!p) return;
+            document.getElementById('plan-text').value = p.text;
+            const els = [
+                ['plan-team', p.team, 'plan-team-val', v => v],
+                ['plan-exp', p.exp, 'plan-exp-val', v => parseFloat(v).toFixed(1)],
+                ['plan-deadline', p.deadline, 'plan-deadline-val', v => v],
+                ['plan-stack', p.stack, 'plan-stack-val', v => parseFloat(v).toFixed(1)]
+            ];
+            els.forEach(([id, val, spanId, fmt]) => {
+                const input = document.getElementById(id);
+                input.value = val;
+                syncSliderFill(input);
+                document.getElementById(spanId).innerText = fmt(val);
+            });
+            updatePlanCharCount();
+            showToast(`Loaded "${p.name}" preset`);
+            analyzePlan();
         }
 
         // --- Tab 1: Analyze Plan ---
         async function analyzePlan() {
             const btnText = document.getElementById('plan-btn-text');
             const spinner = document.getElementById('plan-spinner');
-            btnText.innerText = 'Analyzing...';
+            btnText.innerText = 'Evaluating...';
             spinner.classList.remove('hidden');
+
+            const team = parseInt(document.getElementById('plan-team').value, 10);
+            const exp = parseFloat(document.getElementById('plan-exp').value);
+            const deadline = parseInt(document.getElementById('plan-deadline').value, 10);
+            const stack = parseFloat(document.getElementById('plan-stack').value);
 
             const payload = {
                 text_plan: document.getElementById('plan-text').value,
-                team_size: parseInt(document.getElementById('plan-team').value),
-                dev_exp_index: parseFloat(document.getElementById('plan-exp').value),
-                deadline_days: parseInt(document.getElementById('plan-deadline').value),
-                tech_stack_match: parseFloat(document.getElementById('plan-stack').value),
+                team_size: team,
+                dev_exp_index: exp,
+                deadline_days: deadline,
+                tech_stack_match: stack,
                 rag_threshold: globalRagThreshold
             };
 
             try {
-                const res = await fetchWithTelemetry('/analyze-plan', {
+                const { response: res, latency } = await fetchWithTelemetry('/analyze-plan', {
                     method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
+                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)
                 });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const data = await res.json();
-                
-                // Update Risk
-                const color = getRiskColor(data.risk_percentage);
-                updateGauge('plan-risk-circle', 'plan-risk-text', data.risk_percentage, color);
-                
+                lastPlanData = data;
+                currentLiveRisk = data.risk_percentage;
+
+                // Sync Hero Live Risk badge
+                const heroRiskEl = document.getElementById('hero-live-risk');
+                if (heroRiskEl) animateNumber(heroRiskEl, data.risk_percentage, 1, '%');
+
+                // Delta pill
+                const deltaPill = document.getElementById('live-delta-pill');
+                if (previousRisk !== null) {
+                    const diff = data.risk_percentage - previousRisk;
+                    const sign = diff > 0 ? '+' : '';
+                    deltaPill.innerText = `Δ ${sign}${diff.toFixed(1)}% vs prev`;
+                    deltaPill.className = diff > 0
+                        ? 'text-xs font-mono font-semibold px-3 py-1 rounded-full border bg-red-50 text-red-700 border-red-200'
+                        : 'text-xs font-mono font-semibold px-3 py-1 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200';
+                    deltaPill.classList.remove('hidden');
+                }
+                previousRisk = data.risk_percentage;
+
+                // KPIs & Gauge
+                updateGauge('plan-risk-circle', 'plan-risk-text', data.risk_percentage, getRiskColor(data.risk_percentage));
+                animateNumber(document.getElementById('kpi-risk-val'), data.risk_percentage, 1, '%');
+
                 const badge = document.getElementById('plan-feasibility-badge');
-                badge.innerText = data.feasibility_level;
-                badge.className = `mt-1 text-xs px-2 py-1 rounded-full border ${data.feasibility_level === 'Low' ? 'bg-red-500/20 text-red-400 border-red-500/30' : (data.feasibility_level === 'Medium' ? 'bg-amber-500/20 text-amber-400 border-amber-500/30' : 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30')}`;
-                
-                document.getElementById('plan-complexity-text').innerText = data.complexity_score.toFixed(1);
+                badge.innerText = `${data.feasibility_level} Feasibility`;
+                badge.className = getFeasibilityBadgeClassDarkCard(data.feasibility_level);
+
+                animateNumber(document.getElementById('plan-complexity-text'), data.complexity_score, 1);
                 document.getElementById('plan-path-text').innerText = data.critical_path_length;
-                
-                // Draw Graph
+                document.getElementById('plan-modules-text').innerText = data.extracted_tasks.length;
+                document.getElementById('plan-bottleneck-count').innerText = data.bottlenecks.length;
+
+                // Driver Bars
+                const timePressure = Math.min(100, Math.max(8, Math.round((1 - Math.min(deadline, 90) / 90) * 100)));
+                const scopeDensity = Math.min(100, Math.max(10, Math.round((data.complexity_score / 95) * 100)));
+                const teamReadiness = Math.min(100, Math.max(12, Math.round(((exp / 10) * 0.55 + stack * 0.45) * 100)));
+
+                document.getElementById('drv-time-val').innerText = `${timePressure}%`;
+                document.getElementById('drv-time-bar').style.width = `${timePressure}%`;
+                document.getElementById('drv-scope-val').innerText = `${scopeDensity}%`;
+                document.getElementById('drv-scope-bar').style.width = `${scopeDensity}%`;
+                document.getElementById('drv-team-val').innerText = `${teamReadiness}%`;
+                document.getElementById('drv-team-bar').style.width = `${teamReadiness}%`;
+
+                pushTrajectoryPoint(data.risk_percentage);
+
+                // DAG & Inspector
+                document.getElementById('node-inspector').classList.add('hidden');
                 drawNetworkGraph(data.extracted_tasks, data.bottlenecks);
-                
-                // Update Badge List
+
+                // External APIs
                 const apiBadgeList = document.getElementById('api-badge-list');
                 if (data.extracted_apis && data.extracted_apis.length > 0) {
-                    apiBadgeList.innerHTML = data.extracted_apis.map(api => `<span class="text-xs bg-indigo-500/20 text-indigo-300 px-2 py-1 rounded-full border border-indigo-500/30"><i class="fa-solid fa-plug mr-1"></i>${api}</span>`).join('');
+                    apiBadgeList.innerHTML = data.extracted_apis.map(api =>
+                        `<span class="pop-item cursor-default text-xs font-mono font-semibold bg-carbon-900 text-white px-3 py-1 rounded-lg">${api}</span>`
+                    ).join('');
                 } else {
-                    apiBadgeList.innerHTML = `<span class="text-xs bg-slate-800 text-slate-500 px-2 py-1 rounded border border-slate-700">None detected</span>`;
+                    apiBadgeList.innerHTML = `<span class="text-xs font-mono bg-stoneBg text-carbon-500 px-3 py-1 rounded-lg border border-carbon-900/8">None detected</span>`;
                 }
-                
-                // Populate Task Table
-                const tbody = document.getElementById('task-table-body');
-                if (data.extracted_tasks && data.extracted_tasks.length > 0) {
-                    tbody.innerHTML = data.extracted_tasks.map((task, i) => {
-                        const isBtn = data.bottlenecks.includes(task);
-                        const riskF = (Math.random() * (isBtn ? 40 : 20) + (isBtn ? 50 : 10)).toFixed(1);
-                        return `
-                        <tr class="hover:bg-slate-800/30 transition-colors">
-                            <td class="px-4 py-3 font-medium text-white">${task}</td>
-                            <td class="px-4 py-3">
-                                ${isBtn ? '<span class="text-xs bg-red-500/20 text-red-400 px-2 py-1 rounded-full border border-red-500/30">Bottleneck</span>' : '<span class="text-xs bg-slate-700 text-slate-300 px-2 py-1 rounded-full border border-slate-600">Core Task</span>'}
-                            </td>
-                            <td class="px-4 py-3 text-slate-400">#${i+1}</td>
-                            <td class="px-4 py-3 text-right ${riskF > 60 ? 'text-red-400' : (riskF > 30 ? 'text-amber-400' : 'text-emerald-400')} font-mono">${riskF}%</td>
-                        </tr>
-                        `;
-                    }).join('');
-                } else {
-                    tbody.innerHTML = `<tr><td colspan="4" class="px-4 py-4 text-center text-slate-500">No tasks identified</td></tr>`;
-                }
-                
-                logNotification("Analysis Complete", `Evaluated plan with ${data.extracted_tasks.length} tasks and ${data.risk_percentage.toFixed(1)}% risk.`, data.risk_percentage > globalRagThreshold ? 'alert' : 'info');
-                
-                // Mitigation Plan
-                const mitPanel = document.getElementById('mitigation-panel');
-                const mitContent = document.getElementById('mitigation-content');
-                if (data.mitigation_plan && data.mitigation_plan.length > 0) {
-                    mitPanel.classList.remove('hidden');
-                    mitContent.innerHTML = data.mitigation_plan.map(item => `
-                        <div class="bg-slate-900/80 p-3 rounded-lg border border-slate-700/50 text-sm text-slate-300 flex items-start">
-                            <i class="fa-solid fa-check-circle text-emerald-500 mt-1 mr-3 shrink-0"></i>
-                            <span>${item}</span>
-                        </div>
-                    `).join('');
-                } else {
-                    mitPanel.classList.add('hidden');
-                }
-                
+
+                renderTaskTable();
+                renderMitigations(data.mitigation_plan);
+
+                const isHighRisk = data.risk_percentage > globalRagThreshold;
+                logNotification(
+                    isHighRisk ? 'High-Risk Plan Flagged' : 'Plan Evaluation Complete',
+                    `POST /analyze-plan (${latency}ms) · ${data.extracted_tasks.length} modules · ${data.risk_percentage.toFixed(1)}% risk (${data.feasibility_level}).`,
+                    isHighRisk ? 'alert' : 'info'
+                );
             } catch (e) {
                 console.error(e);
-                alert("Error calling API");
+                logNotification('API Request Failed', `POST /analyze-plan returned an error: ${e.message}`, 'danger');
             } finally {
-                btnText.innerText = 'Analyze Plan';
+                btnText.innerText = 'Run Risk Analysis';
                 spinner.classList.add('hidden');
             }
         }
 
-        let network = null;
-        function drawNetworkGraph(tasks, bottlenecks) {
-            const container = document.getElementById('network-graph');
-            container.innerHTML = '';
-            
-            if (!tasks || tasks.length === 0) {
-                container.innerHTML = '<span class="text-slate-500">No tasks extracted</span>';
+        function setTaskFilter(filter) {
+            taskFilter = filter;
+            document.getElementById('filter-tasks-all').className = filter === 'all'
+                ? 'px-3.5 py-1 text-xs font-semibold rounded-full bg-carbon-900 text-white shadow-2xs transition-colors'
+                : 'px-3.5 py-1 text-xs font-medium rounded-full text-carbon-600 hover:text-carbon-900 transition-colors';
+            document.getElementById('filter-tasks-bottlenecks').className = filter === 'bottleneck'
+                ? 'px-3.5 py-1 text-xs font-semibold rounded-full bg-carbon-900 text-white shadow-2xs transition-colors'
+                : 'px-3.5 py-1 text-xs font-medium rounded-full text-carbon-600 hover:text-carbon-900 transition-colors';
+            renderTaskTable();
+        }
+
+        function renderTaskTable() {
+            const tbody = document.getElementById('task-table-body');
+            if (!lastPlanData || !lastPlanData.extracted_tasks || lastPlanData.extracted_tasks.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="px-5 py-8 text-center text-carbon-400 font-mono">No tasks identified</td></tr>`;
                 return;
             }
 
+            const tasks = lastPlanData.extracted_tasks;
+            const bottlenecks = lastPlanData.bottlenecks || [];
+            const overallRisk = lastPlanData.risk_percentage;
+
+            const weights = tasks.map((t, idx) => (bottlenecks.includes(t) ? 1.8 : 1.0) + (idx === 0 || idx === tasks.length - 1 ? 0.1 : 0.25));
+            const totalWeight = weights.reduce((a, b) => a + b, 0);
+
+            const rows = tasks.map((task, idx) => {
+                const isBtn = bottlenecks.includes(task);
+                if (taskFilter === 'bottleneck' && !isBtn) return '';
+
+                const sharePct = Math.min(99.9, (weights[idx] / totalWeight) * 100);
+                const riskColor = isBtn
+                    ? 'text-signal-600 font-bold'
+                    : (overallRisk > 65 ? 'text-amber-700 font-medium' : 'text-carbon-700');
+
+                return `
+                <tr onclick="focusGraphNode(${idx})" data-node-idx="${idx}" class="task-row cursor-pointer hover:bg-stoneBg/80 transition-colors">
+                    <td class="px-5 py-3.5 font-semibold text-carbon-950">${task}</td>
+                    <td class="px-5 py-3.5">
+                        ${isBtn
+                            ? '<span class="inline-flex items-center gap-1.5 text-[11px] font-semibold bg-signal-100 text-signal-600 px-2.5 py-0.5 rounded-full border border-signal-500/25"><span class="w-1.5 h-1.5 rounded-full bg-signal-500"></span>Bottleneck</span>'
+                            : '<span class="inline-flex items-center gap-1.5 text-[11px] font-medium bg-stoneBg text-carbon-700 px-2.5 py-0.5 rounded-full border border-carbon-900/10">Core Module</span>'}
+                    </td>
+                    <td class="px-5 py-3.5 font-mono text-carbon-500 tabular">Step ${idx + 1} / ${tasks.length}</td>
+                    <td class="px-5 py-3.5 text-right font-mono tabular ${riskColor}">${sharePct.toFixed(1)}%</td>
+                </tr>`;
+            }).filter(Boolean);
+
+            if (rows.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="px-5 py-8 text-center text-carbon-400 font-mono">No bottleneck tasks in current plan</td></tr>`;
+            } else {
+                tbody.innerHTML = rows.join('');
+            }
+        }
+
+        function renderMitigations(list) {
+            const panel = document.getElementById('mitigation-panel');
+            const content = document.getElementById('mitigation-content');
+            if (!list || list.length === 0) {
+                panel.classList.add('hidden');
+                return;
+            }
+            panel.classList.remove('hidden');
+            content.innerHTML = list.map((item, idx) => {
+                const colonIdx = item.indexOf(':');
+                const title = colonIdx > 0 ? item.slice(0, colonIdx) : `Action ${idx + 1}`;
+                const body = colonIdx > 0 ? item.slice(colonIdx + 1).trim() : item;
+                return `
+                <div class="pop-item p-4 rounded-xl bg-white/6 hover:bg-white/12 border border-white/10 hover:border-white/25 flex items-start gap-3.5">
+                    <span class="font-mono text-[11px] font-bold text-carbon-950 bg-white px-2 py-0.5 rounded-md mt-0.5 shrink-0 tabular">0${idx + 1}</span>
+                    <div class="text-xs leading-relaxed">
+                        <p class="font-bold text-white">${title}</p>
+                        <p class="text-white/75 mt-1">${body}</p>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function copyMitigations() {
+            if (!lastPlanData || !lastPlanData.mitigation_plan) return;
+            const text = lastPlanData.mitigation_plan.map((m, i) => `${i + 1}. ${m}`).join('\n');
+            navigator.clipboard.writeText(text).then(() => {
+                const btn = document.getElementById('copy-mitigations-btn');
+                btn.innerText = 'Copied';
+                showToast('Mitigation checklist copied');
+                setTimeout(() => { btn.innerText = 'Copy Checklist'; }, 1500);
+            });
+        }
+
+        // --- Vis.js DAG Graph & Inspector ---
+        function toggleGraphLayout() {
+            graphHierarchical = !graphHierarchical;
+            document.getElementById('graph-layout-btn').innerText = graphHierarchical ? 'Layout: Flow' : 'Layout: Force';
+            if (lastPlanData) {
+                drawNetworkGraph(lastPlanData.extracted_tasks, lastPlanData.bottlenecks);
+            }
+        }
+        function toggleGraphExpand() {
+            graphExpanded = !graphExpanded;
+            document.getElementById('network-graph').classList.toggle('expanded', graphExpanded);
+            document.getElementById('graph-expand-btn').innerText = graphExpanded ? 'Collapse' : 'Expand';
+            setTimeout(() => fitGraph(), 320);
+        }
+        function fitGraph() {
+            if (network) {
+                network.fit({ animation: { duration: 350, easingFunction: 'easeInOutQuad' } });
+            }
+        }
+        function zoomGraph(factor) {
+            if (!network) return;
+            const current = network.getScale();
+            const next = Math.min(2.5, Math.max(0.35, current * factor));
+            network.moveTo({ scale: next, animation: { duration: 220, easingFunction: 'easeInOutQuad' } });
+        }
+        function inspectNode(idx) {
+            if (!lastPlanData) return;
+            const tasks = lastPlanData.extracted_tasks;
+            const bottlenecks = lastPlanData.bottlenecks || [];
+            const name = tasks[idx];
+            if (!name) return;
+
+            const isBtn = bottlenecks.includes(name);
+            const inspector = document.getElementById('node-inspector');
+            inspector.classList.remove('hidden');
+
+            const badge = document.getElementById('insp-badge');
+            badge.innerText = isBtn ? 'Bottleneck' : 'Core Module';
+            badge.className = isBtn
+                ? 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full border bg-signal-100 text-signal-600 border-signal-500/25'
+                : 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full border bg-carbon-900 text-white border-carbon-900';
+
+            document.getElementById('insp-title').innerText = name;
+            document.getElementById('insp-chain').innerText = `(Step ${idx + 1} of ${tasks.length})`;
+            document.getElementById('insp-up').innerText = idx > 0 ? tasks[idx - 1] : 'Entry Node';
+            document.getElementById('insp-down').innerText = idx < tasks.length - 1 ? tasks[idx + 1] : 'Terminal Node';
+
+            document.querySelectorAll('.task-row').forEach(row => {
+                row.classList.toggle('bg-stoneBg', parseInt(row.dataset.nodeIdx, 10) === idx);
+            });
+        }
+        function focusGraphNode(idx) {
+            if (!network) return;
+            network.selectNodes([idx]);
+            network.focus(idx, { scale: 1.15, animation: { duration: 300, easingFunction: 'easeInOutQuad' } });
+            inspectNode(idx);
+        }
+
+        function drawNetworkGraph(tasks, bottlenecks) {
+            const container = document.getElementById('network-graph');
+            container.innerHTML = '';
+
+            if (!tasks || tasks.length === 0) {
+                container.innerHTML = '<span class="text-carbon-400 font-mono text-xs">No tasks extracted</span>';
+                return;
+            }
+
+            const cols = tasks.length <= 4 ? tasks.length : 3;
+            const totalRows = Math.ceil(tasks.length / cols);
+            const xSpacing = 215;
+            const ySpacing = 120;
+
             const nodes = tasks.map((t, i) => {
                 const isBottleneck = bottlenecks.includes(t);
-                return {
+                const row = Math.floor(i / cols);
+                const colRaw = i % cols;
+                const col = (row % 2 === 1) ? (cols - 1 - colRaw) : colRaw;
+                const x = (col - (cols - 1) / 2) * xSpacing;
+                const y = (row - (totalRows - 1) / 2) * ySpacing;
+
+                const nodeObj = {
                     id: i,
-                    label: t,
-                    color: isBottleneck ? '#ef4444' : '#3b82f6',
-                    font: { color: '#ffffff' },
-                    shadow: true,
-                    shape: isBottleneck ? 'hexagon' : 'dot'
+                    label: `${i + 1}. ${t}`,
+                    shape: 'box',
+                    margin: { top: 14, right: 20, bottom: 14, left: 20 },
+                    widthConstraint: { minimum: 128 },
+                    heightConstraint: { minimum: 44 },
+                    borderWidth: 2,
+                    borderWidthSelected: 3,
+                    shadow: { enabled: true, color: 'rgba(20, 22, 26, 0.14)', size: 12, x: 0, y: 4 },
+                    color: isBottleneck ? {
+                        background: '#FFEAE6',
+                        border: '#E84125',
+                        highlight: { background: '#FFD6CF', border: '#CF3218' },
+                        hover: { background: '#FFD6CF', border: '#E84125' }
+                    } : {
+                        background: '#FFFFFF',
+                        border: '#14161A',
+                        highlight: { background: '#EAE6DD', border: '#E84125' },
+                        hover: { background: '#F4F2EC', border: '#14161A' }
+                    },
+                    font: {
+                        color: isBottleneck ? '#B82810' : '#14161A',
+                        size: 16,
+                        face: 'Inter, sans-serif',
+                        bold: true
+                    }
                 };
+                if (graphHierarchical) {
+                    nodeObj.x = x;
+                    nodeObj.y = y;
+                }
+                return nodeObj;
             });
-            
+
             const edges = [];
-            // Re-create the simple chain for visual representation
             for (let i = 0; i < tasks.length - 1; i++) {
-                edges.push({ from: i, to: i + 1, arrows: 'to', color: '#475569' });
+                const rowA = Math.floor(i / cols);
+                const rowB = Math.floor((i + 1) / cols);
+                const sameRow = rowA === rowB;
+                edges.push({
+                    from: i,
+                    to: i + 1,
+                    arrows: { to: { enabled: true, scaleFactor: 1.0 } },
+                    color: { color: '#646A78', highlight: '#14161A', hover: '#14161A' },
+                    width: 2.2,
+                    smooth: graphHierarchical
+                        ? (sameRow ? { type: 'straightCross' } : { type: 'curvedCW', roundness: 0.18 })
+                        : { type: 'continuous' }
+                });
             }
 
             const data = { nodes: new vis.DataSet(nodes), edges: new vis.DataSet(edges) };
             const options = {
-                physics: { stabilization: false, barnesHut: { springLength: 100 } },
-                nodes: { borderWidth: 2, borderWidthSelected: 4 },
-                edges: { width: 2, smooth: { type: 'continuous' } },
-                interaction: { hover: true }
+                layout: { hierarchical: false },
+                physics: graphHierarchical ? false : {
+                    stabilization: { iterations: 120 },
+                    barnesHut: { springLength: 145, damping: 0.25 }
+                },
+                interaction: { hover: true, zoomView: false, dragView: true }
             };
-            
+
             network = new vis.Network(container, data, options);
+            network.on('selectNode', (params) => {
+                inspectNode(params.nodes[0]);
+            });
+            setTimeout(() => fitGraph(), 60);
         }
 
         // --- Tab 2: Analyze Repo ---
+        function scanSampleRepo(url) {
+            document.getElementById('repo-url').value = url;
+            analyzeRepo();
+        }
+
         async function analyzeRepo() {
-            const url = document.getElementById('repo-url').value;
-            if(!url) return;
-            
+            const url = document.getElementById('repo-url').value.trim();
+            if (!url) return;
+
             const btnText = document.getElementById('repo-btn-text');
             const spinner = document.getElementById('repo-spinner');
             btnText.innerText = 'Scanning...';
             spinner.classList.remove('hidden');
-            
+
             try {
-                const res = await fetchWithTelemetry('/analyze-repo', {
+                const { response: res, latency } = await fetchWithTelemetry('/analyze-repo', {
                     method: 'POST',
-                    headers: {'Content-Type': 'application/json'},
+                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ github_url: url })
                 });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
                 const data = await res.json();
-                
+
+                document.getElementById('repo-empty-state').classList.add('hidden');
                 document.getElementById('repo-results').classList.remove('hidden');
-                
+
+                const shortName = url.replace(/^https?:\/\/github\.com\//i, '') || url;
+                document.getElementById('repo-target-label').innerText = shortName;
                 document.getElementById('repo-contributors').innerText = data.active_contributors;
                 document.getElementById('repo-issues').innerText = data.issue_count;
                 document.getElementById('repo-deps').innerText = data.dependencies;
-                
-                document.getElementById('repo-churn-val').innerText = data.complexity_breakdown.code_churn;
-                document.getElementById('repo-churn-bar').style.width = data.complexity_breakdown.code_churn;
-                
-                document.getElementById('repo-test-val').innerText = data.complexity_breakdown.test_coverage;
-                document.getElementById('repo-test-bar').style.width = data.complexity_breakdown.test_coverage;
-                
-                document.getElementById('repo-legacy-val').innerText = data.complexity_breakdown.legacy_code;
-                document.getElementById('repo-legacy-bar').style.width = data.complexity_breakdown.legacy_code;
-                
-                const color = getRiskColor(data.risk_percentage);
-                updateGauge('repo-risk-circle', 'repo-risk-text', data.risk_percentage, color);
-                
+
+                updateMiniRing('repo-churn-ring', 'repo-churn-val', data.complexity_breakdown.code_churn);
+                updateMiniRing('repo-test-ring', 'repo-test-val', data.complexity_breakdown.test_coverage);
+                updateMiniRing('repo-legacy-ring', 'repo-legacy-val', data.complexity_breakdown.legacy_code);
+
+                updateGauge('repo-risk-circle', 'repo-risk-text', data.risk_percentage, getRiskColor(data.risk_percentage));
+
+                repoScanHistory.unshift({
+                    repo: shortName,
+                    contributors: data.active_contributors,
+                    issues: data.issue_count,
+                    coverage: data.complexity_breakdown.test_coverage,
+                    risk: data.risk_percentage
+                });
+                if (repoScanHistory.length > 6) repoScanHistory.pop();
+                renderRepoHistory();
+
+                logNotification(
+                    'Repository Scan Complete',
+                    `POST /analyze-repo (${latency}ms) · ${shortName} · ${data.risk_percentage.toFixed(1)}% risk.`,
+                    data.risk_percentage > globalRagThreshold ? 'alert' : 'info'
+                );
             } catch (e) {
                 console.error(e);
+                logNotification('Repository Scan Failed', `POST /analyze-repo failed: ${e.message}`, 'danger');
             } finally {
-                btnText.innerText = 'Scan';
+                btnText.innerText = 'Scan Repository';
                 spinner.classList.add('hidden');
             }
         }
 
-        // --- Tab 3: Manual Predictor ---
+        function renderRepoHistory() {
+            const panel = document.getElementById('repo-history-panel');
+            const body = document.getElementById('repo-history-body');
+            if (repoScanHistory.length === 0) return;
+            panel.classList.remove('hidden');
+            body.innerHTML = repoScanHistory.map(item => {
+                const riskClass = item.risk > 65 ? 'text-signal-600 font-bold' : (item.risk >= 35 ? 'text-amber-700 font-semibold' : 'text-emerald-700 font-semibold');
+                return `
+                <tr class="hover:bg-stoneBg/80 transition-colors">
+                    <td class="px-5 py-3.5 font-mono font-semibold text-carbon-950">${item.repo}</td>
+                    <td class="px-5 py-3.5 font-mono text-carbon-600 tabular">${item.contributors}</td>
+                    <td class="px-5 py-3.5 font-mono text-carbon-600 tabular">${item.issues}</td>
+                    <td class="px-5 py-3.5 font-mono text-carbon-600 tabular">${item.coverage}</td>
+                    <td class="px-5 py-3.5 text-right font-mono tabular ${riskClass}">${item.risk.toFixed(1)}%</td>
+                </tr>`;
+            }).join('');
+        }
+
+        // --- Tab 3: Manual Parameter Simulator ---
         let radarChart;
         function initRadarChart() {
             const ctx = document.getElementById('radarChart').getContext('2d');
-            
-            Chart.defaults.color = '#94a3b8';
-            Chart.defaults.font.family = 'ui-sans-serif, system-ui, sans-serif';
-            
+            Chart.defaults.color = '#646A78';
+            Chart.defaults.font.family = 'Inter, sans-serif';
+
             radarChart = new Chart(ctx, {
                 type: 'radar',
                 data: {
                     labels: ['Team Size', 'Dev Exp', 'Deadline', 'Features', 'API Deps', 'Stack Match'],
                     datasets: [{
                         label: 'Optimal Baseline',
-                        data: [10, 8, 90, 20, 5, 0.9],
-                        backgroundColor: 'rgba(16, 185, 129, 0.2)',
-                        borderColor: '#10b981',
-                        pointBackgroundColor: '#10b981',
-                        borderWidth: 2,
+                        data: [50, 80, 50, 40, 33, 90],
+                        backgroundColor: 'rgba(5, 150, 105, 0.12)',
+                        borderColor: '#059669',
+                        pointBackgroundColor: '#059669',
+                        pointRadius: 3,
+                        borderWidth: 1.75
                     }, {
                         label: 'Current Input',
-                        data: [4, 5, 30, 15, 3, 0.8],
-                        backgroundColor: 'rgba(59, 130, 246, 0.2)',
-                        borderColor: '#3b82f6',
-                        pointBackgroundColor: '#3b82f6',
-                        borderWidth: 2,
+                        data: [20, 50, 17, 30, 20, 80],
+                        backgroundColor: 'rgba(232, 65, 37, 0.14)',
+                        borderColor: '#E84125',
+                        pointBackgroundColor: '#E84125',
+                        pointRadius: 3.5,
+                        borderWidth: 2
                     }]
                 },
                 options: {
@@ -701,77 +2080,166 @@
                     maintainAspectRatio: false,
                     scales: {
                         r: {
-                            angleLines: { color: '#334155' },
-                            grid: { color: '#1e293b' },
-                            pointLabels: { color: '#cbd5e1', font: { size: 12 } },
-                            ticks: { display: false, max: 100, min: 0 } // Normalized later manually
+                            min: 0,
+                            max: 100,
+                            angleLines: { color: 'rgba(20, 22, 26, 0.08)' },
+                            grid: { color: 'rgba(20, 22, 26, 0.08)' },
+                            pointLabels: { color: '#14161A', font: { size: 11, weight: '600' } },
+                            ticks: { display: false, stepSize: 25 }
                         }
                     },
-                    plugins: { legend: { position: 'bottom' } }
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                boxWidth: 10,
+                                boxHeight: 10,
+                                padding: 14,
+                                color: '#2E323D',
+                                font: { size: 11 }
+                            }
+                        }
+                    }
                 }
             });
         }
 
-        // Debounce manual updates
+        const MANUAL_PRESETS = {
+            crunch: { team: 2, exp: 2.5, dead: 10, feat: 40, api: 12, stack: 0.3 },
+            balanced: { team: 4, exp: 5.0, dead: 30, feat: 15, api: 3, stack: 0.8 },
+            optimal: { team: 12, exp: 8.5, dead: 120, feat: 12, api: 2, stack: 0.9 }
+        };
+        function applyManualPreset(key) {
+            const p = MANUAL_PRESETS[key];
+            if (!p) return;
+            document.getElementById('m-team').value = p.team;
+            document.getElementById('m-exp').value = p.exp;
+            document.getElementById('m-dead').value = p.dead;
+            document.getElementById('m-feat').value = p.feat;
+            document.getElementById('m-api').value = p.api;
+            document.getElementById('m-stack').value = p.stack;
+            updateManual();
+        }
+
+        function renderBaselineVariance(vals) {
+            const items = [
+                { label: 'Team Size', cur: vals.team, opt: 10, higherBetter: true, unit: '' },
+                { label: 'Dev Exp', cur: vals.exp, opt: 8.0, higherBetter: true, unit: '' },
+                { label: 'Deadline', cur: vals.dead, opt: 90, higherBetter: true, unit: 'd' },
+                { label: 'Features', cur: vals.feat, opt: 20, higherBetter: false, unit: '' },
+                { label: 'API Deps', cur: vals.api, opt: 5, higherBetter: false, unit: '' },
+                { label: 'Stack Match', cur: vals.stack, opt: 0.9, higherBetter: true, unit: '' }
+            ];
+            document.getElementById('baseline-variance-list').innerHTML = items.map(it => {
+                const diff = it.cur - it.opt;
+                const healthy = it.higherBetter ? diff >= 0 : diff <= 0;
+                const sign = diff > 0 ? '+' : '';
+                const fmtDiff = Number.isInteger(it.opt) && it.opt >= 5 ? diff.toFixed(0) : diff.toFixed(1);
+                return `
+                <div class="pop-item flex items-center justify-between px-2.5 py-2 rounded-lg hover:bg-stoneBg border border-transparent hover:border-carbon-900/10">
+                    <span class="text-carbon-600 font-medium">${it.label}</span>
+                    <span class="font-mono font-bold tabular ${healthy ? 'text-emerald-700' : 'text-signal-600'}">${sign}${fmtDiff}${it.unit}</span>
+                </div>`;
+            }).join('');
+        }
+
         let manualTimeout;
         function updateManual() {
-            // Update UI span text
-            document.getElementById('m-team-val').innerText = document.getElementById('m-team').value;
-            document.getElementById('m-exp-val').innerText = document.getElementById('m-exp').value;
-            document.getElementById('m-dead-val').innerText = document.getElementById('m-dead').value;
-            document.getElementById('m-feat-val').innerText = document.getElementById('m-feat').value;
-            document.getElementById('m-api-val').innerText = document.getElementById('m-api').value;
-            document.getElementById('m-stack-val').innerText = document.getElementById('m-stack').value;
-            
+            const ids = ['m-team', 'm-exp', 'm-dead', 'm-feat', 'm-api', 'm-stack'];
+            ids.forEach(id => syncSliderFill(document.getElementById(id)));
+
+            const team = parseInt(document.getElementById('m-team').value, 10);
+            const exp = parseFloat(document.getElementById('m-exp').value);
+            const dead = parseInt(document.getElementById('m-dead').value, 10);
+            const feat = parseInt(document.getElementById('m-feat').value, 10);
+            const api = parseInt(document.getElementById('m-api').value, 10);
+            const stack = parseFloat(document.getElementById('m-stack').value);
+
+            document.getElementById('m-team-val').innerText = team;
+            document.getElementById('m-exp-val').innerText = exp.toFixed(1);
+            document.getElementById('m-dead-val').innerText = dead;
+            document.getElementById('m-feat-val').innerText = feat;
+            document.getElementById('m-api-val').innerText = api;
+            document.getElementById('m-stack-val').innerText = stack.toFixed(1);
+
+            renderBaselineVariance({ team, exp, dead, feat, api, stack });
+
+            if (radarChart) {
+                radarChart.data.datasets[1].data = [
+                    (team / 20) * 100,
+                    (exp / 10) * 100,
+                    (dead / 180) * 100,
+                    (feat / 50) * 100,
+                    (api / 15) * 100,
+                    stack * 100
+                ];
+                radarChart.update();
+            }
+
             clearTimeout(manualTimeout);
             manualTimeout = setTimeout(async () => {
                 const payload = {
-                    team_size: parseInt(document.getElementById('m-team').value),
-                    dev_exp_index: parseFloat(document.getElementById('m-exp').value),
-                    deadline_days: parseInt(document.getElementById('m-dead').value),
-                    feature_count: parseInt(document.getElementById('m-feat').value),
-                    api_deps: parseInt(document.getElementById('m-api').value),
-                    tech_stack_match: parseFloat(document.getElementById('m-stack').value)
+                    team_size: team,
+                    dev_exp_index: exp,
+                    deadline_days: dead,
+                    feature_count: feat,
+                    api_deps: api,
+                    tech_stack_match: stack
                 };
-                
-                // Update chart visually with normalized values (0-100 scale roughly)
-                if (radarChart) {
-                    radarChart.data.datasets[1].data = [
-                        (payload.team_size / 20) * 100,
-                        (payload.dev_exp_index / 10) * 100,
-                        (payload.deadline_days / 180) * 100,
-                        (payload.feature_count / 50) * 100,
-                        (payload.api_deps / 15) * 100,
-                        (payload.tech_stack_match / 1) * 100
-                    ];
-                    // Update baseline dynamically to be normalized too
-                    radarChart.data.datasets[0].data = [50, 80, 50, 40, 33, 90]; 
-                    radarChart.update();
-                }
-                
+
                 try {
-                    const res = await fetchWithTelemetry('/predict-risk', {
+                    const { response: res } = await fetchWithTelemetry('/predict-risk', {
                         method: 'POST',
-                        headers: {'Content-Type': 'application/json'},
+                        headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify(payload)
                     });
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
                     const data = await res.json();
-                    
-                    document.getElementById('m-risk-val').innerText = data.risk_percentage.toFixed(1);
-                    document.getElementById('m-risk-val').style.color = getRiskColor(data.risk_percentage);
-                    
+
+                    const riskEl = document.getElementById('m-risk-val');
+                    animateNumber(riskEl, data.risk_percentage, 1);
+                    riskEl.style.color = data.risk_percentage > 65 ? '#FF6B52' : (data.risk_percentage >= 35 ? '#FBBF24' : '#34D399');
+
                     const badge = document.getElementById('m-badge');
-                    badge.innerText = data.feasibility_level + " Feasibility";
-                    badge.className = `px-4 py-2 rounded-lg font-medium text-sm border ${data.feasibility_level === 'Low' ? 'bg-red-500/20 text-red-400 border-red-500/30' : (data.feasibility_level === 'Medium' ? 'bg-amber-500/20 text-amber-400 border-amber-500/30' : 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30')}`;
-                    
-                } catch(e) {
+                    badge.innerText = `${data.feasibility_level} Feasibility`;
+                    badge.className = getFeasibilityBadgeClassLightCard(data.feasibility_level);
+
+                    animateNumber(document.getElementById('m-complexity-val'), data.complexity_score, 1);
+
+                    const mitPanel = document.getElementById('m-mitigation-panel');
+                    const mitContent = document.getElementById('m-mitigation-content');
+                    if (data.mitigation_plan && data.mitigation_plan.length > 0) {
+                        mitPanel.classList.remove('hidden');
+                        mitContent.innerHTML = data.mitigation_plan.map((item, idx) => {
+                            const colonIdx = item.indexOf(':');
+                            const title = colonIdx > 0 ? item.slice(0, colonIdx) : `Action ${idx + 1}`;
+                            const body = colonIdx > 0 ? item.slice(colonIdx + 1).trim() : item;
+                            return `
+                            <div class="pop-item p-4 rounded-xl bg-white/6 hover:bg-white/12 border border-white/10 hover:border-white/25 flex items-start gap-3.5">
+                                <span class="font-mono text-[11px] font-bold text-carbon-950 bg-white px-2 py-0.5 rounded-md mt-0.5 shrink-0 tabular">0${idx + 1}</span>
+                                <div class="text-xs leading-relaxed">
+                                    <p class="font-bold text-white">${title}</p>
+                                    <p class="text-white/75 mt-1">${body}</p>
+                                </div>
+                            </div>`;
+                        }).join('');
+                    } else {
+                        mitPanel.classList.add('hidden');
+                    }
+                } catch (e) {
                     console.error(e);
                 }
-            }, 300);
+            }, 220);
         }
-        
-        // Initial load
+
+        // --- Bootstrap ---
         window.addEventListener('DOMContentLoaded', () => {
+            initAllSliderFills();
+            initPhysicsArena();
+            updatePlanCharCount();
+            initTrajectoryChart();
+            checkHealth();
+            logNotification('Engine Initialized', 'FastAPI risk inference runtime is ready.', 'info');
             analyzePlan();
         });
     </script>
